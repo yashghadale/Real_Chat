@@ -1,137 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>Chat</title>
-  <style>
-    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
-    body {
-      height: 100vh;
-      display: flex;
-      background: linear-gradient(135deg, #1e88e5, #42a5f5);
-      color: #333;
-    }
-
-    /* Left & right halves */
-    #user-list, #chat-section {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-      background: #f2f2f2;
-    }
-
-    #user-list {
-      max-width: 40%;
-      border-right: 1px solid #ccc;
-    }
-
-    header {
-      background: #1e88e5;
-      color: white;
-      padding: 15px;
-      font-size: 18px;
-      font-weight: bold;
-      text-align: center;
-    }
-
-    .user-card {
-      background: #ffffff;
-      padding: 10px 15px;
-      display: flex;
-      align-items: center;
-      cursor: pointer;
-      border-bottom: 1px solid #ddd;
-      transition: 0.2s;
-    }
-
-    .user-card:hover {
-      background: #e1f0ff;
-    }
-
-    .user-avatar {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: #1e88e5;
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: bold;
-      margin-right: 12px;
-    }
-
-    #messages {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      padding: 10px;
-      overflow-y: auto;
-      background: #ffffff;
-    }
-
-    .message { 
-      margin: 5px 0; 
-      padding: 10px 15px; 
-      border-radius: 20px; 
-      max-width: 70%; 
-    }
-
-    .sent { background: #1e88e5; color: white; align-self: flex-end; }
-    .received { background: #e0e0e0; color: black; align-self: flex-start; }
-
-    #chat-input {
-      display: flex;
-      padding: 10px;
-      background: #f2f2f2;
-      border-top: 1px solid #ccc;
-    }
-
-    #chat-input input {
-      flex: 1;
-      padding: 10px;
-      border-radius: 20px;
-      border: 1px solid #ccc;
-      outline: none;
-    }
-
-    #chat-input button {
-      padding: 10px 15px;
-      margin-left: 10px;
-      border-radius: 20px;
-      border: none;
-      background: #1e88e5;
-      color: white;
-      cursor: pointer;
-    }
-
-    /* Mobile responsive */
-    @media (max-width: 768px) {
-      #user-list, #chat-section { flex: 1 1 100%; max-width: 100%; }
-    }
-  </style>
-</head>
-<body>
-  <!-- Left half: user list -->
-  <div id="user-list">
-    <header>Users</header>
-    <div id="users"></div>
-  </div>
-
-  <!-- Right half: chat -->
-  <div id="chat-section">
-    <header id="chat-header">Select a user to chat</header>
-    <div id="messages"></div>
-    <div id="chat-input" style="display:none;">
-      <input type="text" id="messageInput" placeholder="Type a message" />
-      <button onclick="sendMessage()">Send</button>
-    </div>
-  </div>
-
-  <!-- Firebase + JS -->
-  <script type="module">
-     import { 
+import { 
           auth, 
           db, 
           onAuthStateChanged, 
@@ -146,7 +13,7 @@
           updateDoc,
           getDoc,
           arrayUnion
-    } from "./firebase-auth.js";
+    } from "../firebase-auth.js";
         let currentUser, selectedUserEmail;
 
     const usersDiv = document.getElementById('users');
@@ -175,9 +42,9 @@
 
         usersDiv.innerHTML = "";
 
-        // ================================
+       
         // STUDENT RULES
-        // ================================
+       
         if (me.role === "student") {
           allUsers.forEach(u => {
             if (u.email === me.email) return;
@@ -197,9 +64,9 @@
           });
         }
 
-        // ================================
+       
         // TEACHER RULES
-        // ================================
+        
         if (me.role === "teacher") {
           // students of same class
           const classStudents = allUsers.filter(
@@ -336,8 +203,3 @@
         alert("Message not sent. Check console.");
       }
     };
-
-
-  </script>
-</body>
-</html>
