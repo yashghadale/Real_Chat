@@ -207,7 +207,7 @@
           );
 
           // parents of those students
-          const parentEmails = new Set();
+          const parentIds = new Set();
           classStudents.forEach(s => {
             if (Array.isArray(s.parentIds)) {
               s.parentIds.forEach(pid => parentIds.add(pid));
@@ -218,7 +218,7 @@
             if (u.email === me.email) return;
 
             const isStudent =
-              u.role === "student" && u.className === me.className;
+              u.role === "student" && hasCommonClass(me.className || [], u.className || []);
 
             const isParent =
               u.role === "parent" && parentIds.has(u.id);
