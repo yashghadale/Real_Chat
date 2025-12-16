@@ -16,6 +16,22 @@ import {
     } from "../firebase-auth.js";
         let currentUser, selectedUserEmail;
 
+    const groupChatBtn = document.getElementById('groupChatBtn');
+
+    groupChatBtn.onclick = () => {
+    // Collect visible users in chat.html
+    const visibleUsers = [];
+    document.querySelectorAll('#users .user-card').forEach(div => {
+        visibleUsers.push(div.textContent.trim());
+    });
+
+    // Pass them via localStorage
+    localStorage.setItem('groupChatUsers', JSON.stringify(visibleUsers));
+
+    // Open group_chat.html
+    window.location.href = 'group_chat.html';
+    };
+
     const usersDiv = document.getElementById('users');
     const messagesDiv = document.getElementById('messages');
     const chatInputDiv = document.getElementById('chat-input');
