@@ -84,33 +84,45 @@ import {
         // TEACHER RULES
         
         if (me.role === "teacher") {
-          // students of same class
-          const classStudents = allUsers.filter(
-            u => u.role === "student" && hasCommonClass(me.className || [], u.className || [])
-          );
 
-          // parents of those students
-          const parentIds = new Set();
-          classStudents.forEach(s => {
+        //  Students of same class
+        const classStudents = allUsers.filter(
+            u =>
+            u.role === "student" &&
+            hasCommonClass(me.className || [], u.className || [])
+        );
+
+        // Parents of those students
+        const parentIds = new Set();
+        classStudents.forEach(s => {
             if (Array.isArray(s.parentIds)) {
-              s.parentIds.forEach(pid => parentIds.add(pid));
+            s.parentIds.forEach(pid => parentIds.add(pid));
             }
-          });
+        });
 
-          allUsers.forEach(u => {
+        allUsers.forEach(u => {
+            // skip self
             if (u.email === me.email) return;
 
             const isStudent =
-              u.role === "student" && hasCommonClass(me.className || [], u.className || []);
+            u.role === "student" &&
+            hasCommonClass(me.className || [], u.className || []);
 
             const isParent =
-              u.role === "parent" && parentIds.has(u.id);
+            u.role === "parent" &&
+            parentIds.has(u.id);
 
-            if (isStudent || isParent) {
-              renderUser(u);
+            // NEW: all teachers of same school
+            const isTeacherSameSchool =
+            u.role === "teacher" &&
+            u.schoolName === me.schoolName;
+
+            if (isStudent || isParent || isTeacherSameSchool) {
+            renderUser(u);
             }
-          });
+        });
         }
+
       });
     });
 
