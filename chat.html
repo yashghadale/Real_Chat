@@ -144,6 +144,7 @@
           doc,
           setDoc,
           updateDoc,
+          getDoc,
           arrayUnion
     } from "./firebase-auth.js";
         let currentUser, selectedUserEmail;
@@ -153,29 +154,94 @@
     const chatInputDiv = document.getElementById('chat-input');
     const chatHeader = document.getElementById('chat-header');
 
-    onAuthStateChanged(auth, user => {
+    function hasCommonClass(a = [], b = []) {
+      return a.some(cls => b.includes(cls));
+    }
+
+
+    onAuthStateChanged(auth, async user => {
       if (!user) return window.location.href = "login.html";
       currentUser = user;
 
-      // Fetch users from Firestore
       const usersRef = collection(db, 'users');
+
       onSnapshot(usersRef, snapshot => {
+        let allUsers = [];
+        snapshot.forEach(d => allUsers.push(d.data()));
+
+        //  current user's Firestore doc
+        const me = allUsers.find(u => u.email === currentUser.email);
+        if (!me) return;
+
         usersDiv.innerHTML = "";
-        snapshot.forEach(doc => {
-          const u = doc.data();
-          if (u.email !== currentUser.email) {
-            const div = document.createElement('div');
-            div.classList.add('user-card');
-            div.innerHTML = `
-            <div class="user-avatar">${u.name ? u.name[0].toUpperCase() : 'U'}</div>
-            <div>${u.name || u.email}</div>
-          `;
-            div.onclick = () => openChat(u.email, u.name || u.email);
-            usersDiv.appendChild(div);
-          }
-        });
+
+        // ================================
+        // STUDENT RULES
+        // ================================
+        if (me.role === "student") {
+          allUsers.forEach(u => {
+            if (u.email === me.email) return;
+
+            const sameClass =
+              (u.role === "student" || u.role === "teacher") &&
+              hasCommonClass(me.className || [], u.className || []);
+
+            const isMyParent =
+              u.role === "parent" &&
+              Array.isArray(me.parentIds) &&
+              me.parentIds.includes(u.id);
+
+            if (sameClass || isMyParent) {
+              renderUser(u);
+            }
+          });
+        }
+
+        // ================================
+        // TEACHER RULES
+        // ================================
+        if (me.role === "teacher") {
+          // students of same class
+          const classStudents = allUsers.filter(
+            u => u.role === "student" && hasCommonClass(me.className || [], u.className || [])
+          );
+
+          // parents of those students
+          const parentEmails = new Set();
+          classStudents.forEach(s => {
+            if (Array.isArray(s.parentIds)) {
+              s.parentIds.forEach(pid => parentIds.add(pid));
+            }
+          });
+
+          allUsers.forEach(u => {
+            if (u.email === me.email) return;
+
+            const isStudent =
+              u.role === "student" && u.className === me.className;
+
+            const isParent =
+              u.role === "parent" && parentIds.has(u.id);
+
+            if (isStudent || isParent) {
+              renderUser(u);
+            }
+          });
+        }
       });
     });
+
+    function renderUser(u) {
+      const div = document.createElement('div');
+      div.classList.add('user-card');
+      div.innerHTML = `
+        <div class="user-avatar">${u.name ? u.name[0].toUpperCase() : 'U'}</div>
+        <div>${u.name || u.email}</div>
+      `;
+      div.onclick = () => openChat(u.email, u.name || u.email);
+      usersDiv.appendChild(div);
+    }
+
 
     let unsubscribeMessages = null;
 
