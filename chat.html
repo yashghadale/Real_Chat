@@ -132,15 +132,19 @@
   <!-- Firebase + JS -->
   <script type="module">
      import { 
-        auth, 
-        db, 
-        onAuthStateChanged, 
-        collection, 
-        onSnapshot, 
-        query, 
-        orderBy,
-        serverTimestamp,
-        addDoc 
+          auth, 
+          db, 
+          onAuthStateChanged, 
+          collection, 
+          onSnapshot, 
+          query, 
+          orderBy,
+          serverTimestamp,
+          addDoc,
+          doc,
+          setDoc,
+          updateDoc,
+          arrayUnion
     } from "./firebase-auth.js";
         let currentUser, selectedUserEmail;
 
@@ -175,20 +179,37 @@
 
     let unsubscribeMessages = null;
 
-    function openChat(email, name) {
+    async function openChat(email, name) {
       selectedUserEmail = email;
       chatHeader.textContent = name;
       chatInputDiv.style.display = 'flex';
       messagesDiv.innerHTML = "";
 
-      // Unsubscribe previous listener if exists
+      const chatId = [currentUser.email, selectedUserEmail].sort().join('_');
+      const chatDocRef = doc(db, 'chats', chatId);
+
+      // Create chat document if it doesn't exist
+      await setDoc(
+        chatDocRef,
+        {
+          chatName: name,
+          chatType: "direct",
+          createdBy: currentUser.email,
+          isArchived: false,
+          lastMessage: "",
+          lastMessageAt: serverTimestamp(),
+          participants: [currentUser.email, selectedUserEmail],
+          schoolId: "school_01"
+        },
+        { merge: true } // IMPORTANT
+      );
+
+      // Messages subcollection
+      const chatRef = collection(db, 'chats', chatId, 'messages');
+      const q = query(chatRef, orderBy('createdAt'));
+
       if (unsubscribeMessages) unsubscribeMessages();
 
-      // Firestore collection for chat messages
-      const chatId = [currentUser.email, selectedUserEmail].sort().join('_');
-      const chatRef = collection(db, 'chats', chatId, 'messages');
-
-      const q = query(chatRef, orderBy('timestamp'));
       unsubscribeMessages = onSnapshot(q, snapshot => {
         messagesDiv.innerHTML = "";
         snapshot.forEach(doc => {
@@ -196,38 +217,51 @@
           const div = document.createElement('div');
           div.classList.add('message');
 
-          // Correctly distinguish sender and receiver
-          if (msg.sender.trim() === currentUser.email.trim()) {
-            div.classList.add('sent');       // right/blue
+          if (msg.senderId === currentUser.email) {
+            div.classList.add('sent');
           } else {
-            div.classList.add('received');   // left/gray
+            div.classList.add('received');
           }
 
           div.textContent = msg.text;
           messagesDiv.appendChild(div);
         });
 
-        // Scroll to bottom
         messagesDiv.scrollTop = messagesDiv.scrollHeight;
       });
     }
+
 
     window.sendMessage = async function () {
       try {
         const text = document.getElementById('messageInput').value.trim();
         if (!text || !selectedUserEmail) return;
-        if (selectedUserEmail === currentUser.email) return;
 
         const chatId = [currentUser.email, selectedUserEmail]
           .sort()
           .join('_');
 
-        const chatRef = collection(db, 'chats', chatId, 'messages');
+        const chatDocRef = doc(db, 'chats', chatId);
+        const messagesRef = collection(db, 'chats', chatId, 'messages');
 
-        await addDoc(chatRef, {
-          sender: currentUser.email,
-          text,
-          timestamp: serverTimestamp()
+        // Add message
+        await addDoc(messagesRef, {
+          attachments: [],
+          chatId: chatId,
+          createdAt: serverTimestamp(),
+          isDeleted: false,
+          readBy: [],
+          receiverIds: [selectedUserEmail],
+          schoolId: "school_01",
+          senderId: currentUser.email,
+          senderRole: "student", 
+          text: text
+        });
+
+        // Update chat document fields
+        await updateDoc(chatDocRef, {
+          lastMessage: text,
+          lastMessageAt: serverTimestamp()
         });
 
         document.getElementById('messageInput').value = '';
@@ -236,6 +270,7 @@
         alert("Message not sent. Check console.");
       }
     };
+
 
   </script>
 </body>
