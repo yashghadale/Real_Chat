@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ChatFlow - Modern Messaging</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="chat.css">
+</head>
+<body>
+    <div class="animated-bg"></div>
+    
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-top">
+                    <div class="logo">Kaho Chat</div>
+                    <div class="header-actions">
+                        <button class="icon-btn" onclick="openSettings()" title="Settings">
+                            <span>⚙️</span>
+                        </button>
+                        <button class="icon-btn" onclick="toggleProfileModal()" title="Profile">
+                            <span>👤</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="Search conversations..." oninput="searchConversations(this.value)">
+                </div>
+            </div>
+
+            <div class="chat-tabs">
+                <button class="chat-tab active" onclick="filterChats('all')">All</button>
+                <button class="chat-tab" onclick="filterChats('personal')">Personal</button>
+                <button class="chat-tab" onclick="filterChats('groups')">Groups</button>
+                <button class="chat-tab" onclick="filterChats('unread')">Unread</button>
+            </div>
+
+            <div class="conversations" id="conversations">
+                <!-- Conversations populated by JS -->
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area" id="chatArea">
+            <div class="chat-header">
+                <button class="mobile-back-btn icon-btn" onclick="closeMobileChat()">
+                    <span>←</span>
+                </button>
+                <div class="chat-header-left">
+                    <div class="avatar gradient-1" id="currentChatAvatar" onclick="toggleProfileModal()">
+                        <div class="avatar-initials">SR</div>
+                        <div class="online-indicator"></div>
+                    </div>
+                    <div class="chat-user-info">
+                        <div class="chat-user-name" id="currentChatName">Sarah Rodriguez</div>
+                        <div class="chat-user-status" id="chatStatus">
+                            <span class="typing-indicator hidden">
+                                <div class="typing-dot"></div>
+                                <div class="typing-dot"></div>
+                                <div class="typing-dot"></div>
+                                <span style="margin-left: 4px;">typing...</span>
+                            </span>
+                            <span class="online-status">Online</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-header-actions">
+                    <button class="icon-btn" onclick="searchInChat()" title="Search">
+                        <span>🔍</span>
+                    </button>
+                    <button class="icon-btn" onclick="makeVoiceCall()" title="Voice call">
+                        <span>📞</span>
+                    </button>
+                    <button class="icon-btn" onclick="makeVideoCall()" title="Video call">
+                        <span>📹</span>
+                    </button>
+                    <button class="icon-btn" onclick="openChatMenu()" title="More">
+                        <span>⋮</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="messages-container" id="messagesContainer">
+                <!-- Messages populated by JS -->
+            </div>
+
+            <div class="message-input-container">
+                <div class="reply-preview hidden" id="replyPreview">
+                    <div class="reply-preview-content">
+                        <div class="reply-preview-author" id="replyAuthor"></div>
+                        <div class="reply-preview-text" id="replyText"></div>
+                    </div>
+                    <button class="reply-close" onclick="closeReply()">×</button>
+                </div>
+
+                <div class="message-input-wrapper" id="normalInput">
+                    <div class="input-actions-left">
+                        <button class="icon-btn" onclick="toggleEmojiPicker()" title="Emoji">
+                            <span>😊</span>
+                        </button>
+                        <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach">
+                            <span>📎</span>
+                        </button>
+                        <input type="file" id="fileInput" style="display: none;" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" onchange="handleFileSelect(event)" multiple>
+                    </div>
+
+                    <div class="message-input">
+                        <textarea 
+                            id="messageInput" 
+                            placeholder="Type a message..." 
+                            rows="1"
+                            onkeydown="handleInputKeydown(event)"
+                            oninput="autoResizeTextarea(this)"
+                        ></textarea>
+                        <div class="input-actions">
+                            <button class="icon-btn" onclick="startVoiceRecording()" title="Voice message">
+                                <span>🎤</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button class="send-btn" onclick="sendMessage()" title="Send">
+                        <span>➤</span>
+                    </button>
+                </div>
+
+                <div class="recording-ui hidden" id="recordingUI">
+                    <div class="recording-dot"></div>
+                    <div class="recording-time" id="recordingTime">0:00</div>
+                    <button class="recording-cancel" onclick="cancelRecording()">Cancel</button>
+                    <button class="send-btn" onclick="sendVoiceMessage()" title="Send">
+                        <span>➤</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emoji Picker -->
+    <div class="emoji-picker" id="emojiPicker">
+        <input type="text" class="emoji-search" id="emojiSearch" placeholder="Search emojis..." oninput="filterEmojis(this.value)">
+        <div class="emoji-categories">
+            <button class="emoji-category active" onclick="selectEmojiCategory('smileys', event)">😊</button>
+            <button class="emoji-category" onclick="selectEmojiCategory('gestures', event)">👋</button>
+            <button class="emoji-category" onclick="selectEmojiCategory('hearts', event)">❤️</button>
+            <button class="emoji-category" onclick="selectEmojiCategory('celebrations', event)">🎉</button>
+            <button class="emoji-category" onclick="selectEmojiCategory('objects', event)">⚽</button>
+        </div>
+        <div class="emoji-grid" id="emojiGrid">
+            <!-- Emojis populated by JS -->
+        </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div class="context-menu" id="contextMenu">
+        <div class="context-menu-item" onclick="replyToMessage()">
+            <span>↩️</span> Reply
+        </div>
+        <div class="context-menu-item" onclick="forwardMessage()">
+            <span>➡️</span> Forward
+        </div>
+        <div class="context-menu-item" onclick="copyMessage()">
+            <span>📋</span> Copy
+        </div>
+        <div class="context-menu-item" onclick="reactToMessage()">
+            <span>❤️</span> React
+        </div>
+        <div class="context-menu-item" onclick="starMessage()">
+            <span>⭐</span> Star
+        </div>
+        <div class="context-menu-item danger" onclick="deleteMessage()">
+            <span>🗑️</span> Delete
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal-overlay" id="profileModal" onclick="closeModalOnOverlay(event, 'profileModal')">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Profile</h2>
+                <button class="modal-close" onclick="toggleProfileModal()">×</button>
+            </div>
+            <div class="profile-section">
+                <div class="profile-avatar avatar gradient-1">
+                    <div class="avatar-initials" style="font-size: 48px;">SR</div>
+                </div>
+                <h3 class="profile-name">Sarah Rodriguez</h3>
+                <p class="profile-status">Available to chat</p>
+            </div>
+            <div class="profile-info">
+                <div class="info-item">
+                    <div class="info-label">Phone</div>
+                    <div class="info-value">+1 (555) 123-4567</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Email</div>
+                    <div class="info-value">sarah.rodriguez@example.com</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Bio</div>
+                    <div class="info-value">Product Designer | Coffee Enthusiast | Adventure Seeker ✨</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Location</div>
+                    <div class="info-value">San Francisco, CA</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settingsModal" onclick="closeModalOnOverlay(event, 'settingsModal')">
+        <div class="modal settings-panel">
+            <div class="modal-header" style="padding: 24px 32px;">
+                <h2 class="modal-title">Settings</h2>
+                <button class="modal-close" onclick="closeSettings()">×</button>
+            </div>
+            
+            <div class="settings-section">
+                <div class="settings-section-title">Notifications</div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-label">Message Notifications</div>
+                        <div class="setting-description">Get notified for new messages</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked onchange="toggleSetting('notifications')">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-label">Notification Sound</div>
+                        <div class="setting-description">Play sound for new messages</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked onchange="toggleSetting('sound')">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="settings-section-title">Privacy</div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-label">Read Receipts</div>
+                        <div class="setting-description">Let others see when you've read messages</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked onchange="toggleSetting('receipts')">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-label">Online Status</div>
+                        <div class="setting-description">Show when you're online</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked onchange="toggleSetting('status')">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-label">Typing Indicator</div>
+                        <div class="setting-description">Show when you're typing</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked onchange="toggleSetting('typing')">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="settings-section-title">Appearance</div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-label">Animations</div>
+                        <div class="setting-description">Enable smooth animations</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked onchange="toggleSetting('animations')">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Preview Modal -->
+    <div class="modal-overlay image-preview" id="imagePreviewModal" onclick="closeModalOnOverlay(event, 'imagePreviewModal')">
+        <button class="modal-close" style="position: absolute; top: 20px; right: 20px; z-index: 10;" onclick="closeImagePreview()">×</button>
+        <div class="image-preview-content">
+            <img id="previewImage" src="" alt="Preview">
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <script type="module" src="chat.js"></script>
+
+</body>
+</html>
