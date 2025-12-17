@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kaho Chat - Login</title>
+  <style>
+    /* Reset and global styles */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(135deg, #fff6f0, #ffe7d1);
+    }
+
+    /* Container for login form */
+    .login-container {
+      background-color: #fff3eb;
+      padding: 40px 30px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .login-container h1 {
+      color: #ff7f50;
+      margin-bottom: 20px;
+    }
+
+    /* Input fields */
+    .login-container input[type="email"],
+    .login-container input[type="password"],
+    .login-container input[type="text"] {
+      width: 100%;
+      padding: 12px 15px;
+      margin: 10px 0 20px 0;
+      border: none;
+      border-radius: 12px;
+      background-color: #ffe7d1;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+      font-size: 16px;
+    }
+
+    /* Button */
+    .login-container button {
+      width: 100%;
+      padding: 12px;
+      background-color: #ff7f50;
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .login-container button:hover {
+      background-color: #ff5722;
+    }
+
+    /* Forgot password */
+    .login-container .forgot {
+      display: block;
+      margin-top: 15px;
+      font-size: 14px;
+      color: #ff7f50;
+      text-decoration: none;
+    }
+
+    .login-container .forgot:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-container">
+    <h1>Kaho Chat</h1>
+    <form id="loginForm">
+      <input type="email" id="email" placeholder="Email" required>
+      <input type="password" id="password" placeholder="Password" required>
+      <button type="submit">Login</button>
+      <a href="#" class="forgot">Forgot Password?</a>
+    </form>
+  </div>
+
+  <!-- FIREBASE SCRIPT -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+    import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+    // 🔥 PASTE YOUR FIREBASE CONFIG HERE
+    const firebaseConfig = {
+        apiKey: "AIzaSyDfwf-ZG10StV86IHAIPt8cbN0hAWzqhBQ",
+        authDomain: "classess-chat.firebaseapp.com",
+        projectId: "classess-chat",
+        storageBucket: "classess-chat.firebasestorage.app",
+        messagingSenderId: "270993001152",
+        appId: "1:270993001152:web:77a56b95fa535fb492bb25",
+        measurementId: "G-VM2RGKG0SZ"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // LOGIN FUNCTION
+    // LOGIN FUNCTION
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    alert("Please enter email and password");
+    return;
+  }
+
+  try {
+    // First authenticate with Firebase Auth
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+    console.log("✅ User authenticated:", user.email);
+
+    // Then fetch user data from Firestore
+    const usersRef = collection(db, "users");
+    const q = query(usersRef, where("email", "==", email));
+    const querySnapshot = await getDocs(q);
+
+    console.log("📊 Query snapshot empty?", querySnapshot.empty);
+    console.log("📊 Number of documents found:", querySnapshot.size);
+
+    if (!querySnapshot.empty) {
+      const userData = querySnapshot.docs[0].data();
+      console.log("✅ User data from Firestore:", userData);
+      console.log("✅ Name field value:", userData.name);
+      
+      // Store user info in localStorage
+      localStorage.setItem('userEmail', userData.email);
+      localStorage.setItem('userName', userData.name);
+      localStorage.setItem('userId', userData.id);
+      localStorage.setItem('userRole', userData.role);
+      localStorage.setItem('userPhone', userData.phone);
+
+      console.log("✅ Stored in localStorage - userName:", localStorage.getItem('userName'));
+      
+      // Redirect to chat page
+      window.location.href = "chat.html";
+    } else {
+      alert("❌ User profile not found in database. Please contact administrator.");
+      console.error("❌ No user document found for email:", email);
+      console.error("❌ Please verify the email in Firestore matches:", email);
+    }
+  } catch (error) {
+    console.error("❌ Login error:", error);
+    alert("Login failed: " + error.message);
+  }
+});
+
+window.addEventListener('DOMContentLoaded', function() {
+  const userName = localStorage.getItem('userName');
+  
+  console.log("🔍 Retrieved userName from localStorage:", userName);
+  
+  if (userName) {
+    document.getElementById('currentChatName').textContent = userName;
+    console.log("✅ Displayed userName in chat header:", userName);
+  } else {
+    console.log("❌ No userName found, redirecting to login");
+    window.location.href = "login.html";
+  }
+});
+  </script>
+
+</body>
+</html>

@@ -39,6 +39,8 @@ let state = {
 let conversations = [];
 let currentMessages = [];
 
+ 
+
 auth.onAuthStateChanged(async (user) => {
   if (!user) {
     window.location.href = "login.html";
@@ -872,3 +874,15 @@ function loadMessages(chatId) {
         window.toggleEmojiPicker = toggleEmojiPicker;
         window.filterChats = filterChats;
         window.startNewChat = startNewChat;
+
+
+         window.addEventListener('DOMContentLoaded', function() {
+        const userName = localStorage.getItem('userName');
+        
+        if (userName) {
+          document.getElementById('currentChatName').textContent = userName;
+        } else {
+          // If no user is logged in, redirect to login page
+          window.location.href = "login.html";
+        }
+      });
