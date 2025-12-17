@@ -1,3 +1,21 @@
+import {
+  getDatabase,
+  ref,
+  set,
+  onDisconnect,
+  onValue,
+  serverTimestamp as rtdbTimestamp
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+
+const rtdb = getDatabase(undefined, 
+  "https://classess-chat-default-rtdb.asia-southeast1.firebasedatabase.app"
+);
+
+function emailKey(email) {
+  return email.replace(/[.@]/g, "_");
+}
+
+
 import { 
           auth, 
           db, 
@@ -45,6 +63,19 @@ import {
     onAuthStateChanged(auth, async user => {
       if (!user) return window.location.href = "login.html";
       currentUser = user;
+      
+      // Set presence in Realtime Database
+      const myStatusRef = ref(rtdb, `status/${emailKey(currentUser.email)}`);
+
+      set(myStatusRef, {
+        state: "online",
+        lastSeen: rtdbTimestamp()
+      });
+
+      onDisconnect(myStatusRef).set({
+        state: "offline",
+        lastSeen: rtdbTimestamp()
+      });
 
       const usersRef = collection(db, 'users');
 
@@ -129,12 +160,37 @@ import {
     function renderUser(u) {
       const div = document.createElement('div');
       div.classList.add('user-card');
+
+      const dot = document.createElement('span');
+      dot.className = 'status-dot';
+
       div.innerHTML = `
         <div class="user-avatar">${u.name ? u.name[0].toUpperCase() : 'U'}</div>
         <div>${u.name || u.email}</div>
       `;
+
+      div.appendChild(dot);
+
       div.onclick = () => openChat(u.email, u.name || u.email);
       usersDiv.appendChild(div);
+
+      // Presence indicator
+      const statusRef = ref(rtdb, `status/${emailKey(u.email)}`);
+      onValue(statusRef, snap => {
+        const data = snap.val(); 
+        if (data?.state === "online") {
+        dot.classList.add("online");
+        dot.classList.remove("offline");
+        dot.title = "Online";
+      } else {
+        dot.classList.add("offline");
+        dot.classList.remove("online");
+        dot.title = data?.lastSeen
+          ? `Last seen: ${new Date(data.lastSeen).toLocaleString()}`
+          : "Offline";
+      }
+
+      });
     }
 
 

@@ -78,6 +78,27 @@
       max-width: 70%; 
     }
 
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #bdbdbd;
+      margin-left: auto;
+    }
+
+    .status-dot.online {
+      background: #7CFC00; 
+    }
+
+    .status-dot.offline {
+      background: #bdbdbd;
+    }
+
+    .status-dot.online {
+      background: #7CFC00;
+      box-shadow: 0 0 6px rgba(124, 252, 0, 0.8);
+    }
+
     .sent { background: #1e88e5; color: white; align-self: flex-end; }
     .received { background: #e0e0e0; color: black; align-self: flex-start; }
 
