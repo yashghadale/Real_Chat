@@ -115,6 +115,7 @@ auth.onAuthStateChanged(async (user) => {
     }
 
     await loadVisibleUsers();
+    await loadGroupChats();
   } catch (error) {
     console.error("Auth state change error:", error);
     showToast("Error loading user data");
@@ -345,29 +346,323 @@ function processMultipleSnapshots(snapshots) {
   return Array.from(uniqueUsers.values());
 }
 
-function createConversationObject(userData) {
-  const nameParts = userData.name.split(" ");
-  const initials = nameParts.length >= 2 
-    ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
-    : nameParts[0].substring(0, 2).toUpperCase();
-  
-  return {
-    id: userData.id,
-    name: userData.name,
-    initials,
-    gradient: CONFIG.ROLE_GRADIENTS[userData.role] || "gradient-1",
-    lastMessage: "",
-    time: "",
-    unread: 0,
-    online: true,
-    type: "personal",
-    role: userData.role,
-    email: userData.email
-  };
+function createConversationObject(userData, isGroup = false) {
+  if (isGroup) {
+    // For groups
+    return {
+      id: userData.chatId,
+      name: userData.chatName,
+      initials: "👥",
+      gradient: "gradient-2",
+      lastMessage: userData.lastMessage || "",
+      time: userData.lastMessageAt?.toDate ? 
+        formatTime(userData.lastMessageAt.toDate()) : "",
+      unread: 0,
+      online: false,
+      type: "group",
+      role: "group",
+      email: "",
+      isGroupAdmin: userData.groupAdmins?.includes(currentUser.id) || false
+    };
+  } else {
+    // For personal chats (existing code)
+    const nameParts = userData.name.split(" ");
+    const initials = nameParts.length >= 2 
+      ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
+      : nameParts[0].substring(0, 2).toUpperCase();
+    
+    return {
+      id: userData.id,
+      name: userData.name,
+      initials,
+      gradient: CONFIG.ROLE_GRADIENTS[userData.role] || "gradient-1",
+      lastMessage: "",
+      time: "",
+      unread: 0,
+      online: true,
+      type: "personal",
+      role: userData.role,
+      email: userData.email
+    };
+  }
 }
 
 function generateChatId(id1, id2) {
   return [id1, id2].sort().join("_");
+}
+
+// ==================== GROUP CHAT FUNCTIONS ====================
+
+let groupParticipants = [];
+let selectedGroupParticipants = new Set();
+
+function openGroupCreateModal() {
+  const modal = document.getElementById('groupCreateModal');
+  if (!modal) return;
+  
+  // Reset state - we need to use the actual user data from userCache
+  groupParticipants = Array.from(userCache.values())
+    .filter(user => user.id !== currentUser.id) // Exclude current user
+    .map(user => ({
+      id: user.id, // This is the actual user ID
+      name: user.name,
+      role: user.role,
+      gradient: CONFIG.ROLE_GRADIENTS[user.role] || "gradient-1",
+      initials: user.name.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2)
+    }));
+  
+  selectedGroupParticipants.clear();
+  
+  // Populate participants list
+  renderParticipantsList();
+  updateSelectedParticipantsUI();
+  
+  // Reset form
+  document.getElementById('groupNameInput').value = '';
+  document.getElementById('makeAdminCheckbox').checked = true;
+  document.getElementById('createGroupBtn').disabled = true;
+  
+  // Show modal
+  modal.classList.add('active');
+}
+
+function closeGroupCreateModal() {
+  const modal = document.getElementById('groupCreateModal');
+  if (modal) modal.classList.remove('active');
+}
+
+function renderParticipantsList() {
+  const container = document.getElementById('participantsList');
+  if (!container) return;
+  
+  container.innerHTML = groupParticipants.map(participant => {
+    const isSelected = selectedGroupParticipants.has(participant.id);
+    
+    return `
+      <div class="participant-item ${isSelected ? 'selected' : ''}" 
+           onclick="toggleParticipantSelection('${participant.id}')">
+        <div class="participant-info">
+          <div class="participant-avatar ${participant.gradient}">
+            <div class="avatar-initials" style="font-size: 12px;">${participant.initials}</div>
+          </div>
+          <div class="participant-details">
+            <div class="participant-name">${participant.name}</div>
+            <div class="participant-role">${participant.role}</div>
+          </div>
+        </div>
+        <div class="participant-checkbox ${isSelected ? 'checked' : ''}">
+          ${isSelected ? '✓' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleParticipantSelection(userId) {
+  if (selectedGroupParticipants.has(userId)) {
+    selectedGroupParticipants.delete(userId);
+  } else {
+    selectedGroupParticipants.add(userId);
+  }
+  
+  renderParticipantsList();
+  updateSelectedParticipantsUI();
+  updateCreateButtonState();
+}
+
+function updateSelectedParticipantsUI() {
+  const selectedCount = document.getElementById('selectedCount');
+  const selectedChips = document.getElementById('selectedChips');
+  
+  if (selectedCount) {
+    selectedCount.textContent = selectedGroupParticipants.size;
+  }
+  
+  if (selectedChips) {
+    selectedChips.innerHTML = Array.from(selectedGroupParticipants).map(userId => {
+      const participant = groupParticipants.find(p => p.id === userId);
+      if (!participant) return '';
+      
+      return `
+        <div class="selected-chip">
+          <span>${participant.name}</span>
+          <button class="remove-chip" onclick="toggleParticipantSelection('${userId}')">×</button>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+function searchGroupParticipants(query) {
+  const searchTerm = query.toLowerCase();
+  const container = document.getElementById('participantsList');
+  
+  if (!container) return;
+  
+  const filteredParticipants = query ? 
+    groupParticipants.filter(p => 
+      p.name.toLowerCase().includes(searchTerm) || 
+      p.role.toLowerCase().includes(searchTerm)
+    ) : 
+    groupParticipants;
+  
+  container.innerHTML = filteredParticipants.map(participant => {
+    const isSelected = selectedGroupParticipants.has(participant.id);
+    
+    return `
+      <div class="participant-item ${isSelected ? 'selected' : ''}" 
+           onclick="toggleParticipantSelection('${participant.id}')">
+        <div class="participant-info">
+          <div class="participant-avatar ${participant.gradient}">
+            <div class="avatar-initials" style="font-size: 12px;">${participant.initials}</div>
+          </div>
+          <div class="participant-details">
+            <div class="participant-name">${participant.name}</div>
+            <div class="participant-role">${participant.role}</div>
+          </div>
+        </div>
+        <div class="participant-checkbox ${isSelected ? 'checked' : ''}">
+          ${isSelected ? '✓' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateCreateButtonState() {
+  const groupName = document.getElementById('groupNameInput')?.value.trim();
+  const createBtn = document.getElementById('createGroupBtn');
+  
+  if (createBtn) {
+    createBtn.disabled = !groupName || selectedGroupParticipants.size === 0;
+  }
+}
+
+async function createGroupFromModal() {
+  const groupName = document.getElementById('groupNameInput')?.value.trim();
+  const makeAdmins = document.getElementById('makeAdminCheckbox')?.checked;
+  
+  if (!groupName || selectedGroupParticipants.size === 0) {
+    showToast("Please fill all required fields");
+    return;
+  }
+  
+  // Convert selected participants to actual user IDs
+  const participants = Array.from(selectedGroupParticipants);
+  
+  // Validate that all selected participants exist in userCache
+  const validParticipants = participants.filter(userId => {
+    const user = userCache.get(userId);
+    if (!user) {
+      console.warn(`User ${userId} not found in cache`);
+      return false;
+    }
+    return true;
+  });
+  
+  if (validParticipants.length === 0) {
+    showToast("No valid participants selected");
+    return;
+  }
+  
+  const admins = makeAdmins ? validParticipants : [];
+  
+  // Show loading state
+  const createBtn = document.getElementById('createGroupBtn');
+  if (createBtn) {
+    createBtn.disabled = true;
+    createBtn.textContent = 'Creating...';
+  }
+  
+  const groupId = await createGroupChat(groupName, validParticipants, admins);
+  
+  // Reset button
+  if (createBtn) {
+    createBtn.disabled = false;
+    createBtn.textContent = 'Create Group';
+  }
+  
+  if (groupId) {
+    closeGroupCreateModal();
+    // Switch to groups filter
+    filterChats('group', true);
+  }
+}
+
+function updateGroupHeader(groupId) {
+  let chatData = chatCache.get(groupId);
+  
+  // If not in cache, try to get from conversations
+  if (!chatData) {
+    const conversation = conversations.find(c => c.id === groupId);
+    if (conversation) {
+      chatData = {
+        chatName: conversation.name,
+        memberCount: conversation.memberCount || 0
+      };
+    }
+  }
+
+  const nameEl = document.getElementById('currentChatName');
+  const avatarEl = document.getElementById('currentChatAvatar');
+  
+  if (nameEl) {
+    nameEl.textContent = chatData?.chatName || "Group Chat";
+  }
+  
+  if (avatarEl) {
+    avatarEl.className = 'avatar gradient-2';
+    avatarEl.innerHTML = `
+      <div class="avatar-initials">👥</div>
+    `;
+  }
+  
+  // Update status to show member count
+  const statusEl = document.querySelector('.online-status');
+  if (statusEl) {
+    if (chatData?.memberCount) {
+      statusEl.textContent = `${chatData.memberCount} members`;
+    } else if (chatData?.participants) {
+      statusEl.textContent = `${chatData.participants.length} members`;
+    } else {
+      statusEl.textContent = "Group";
+    }
+  }
+}
+
+async function loadGroupChats() {
+  try {
+    // Query for groups where current user is a participant
+    const groupsQuery = query(
+      collection(db, "chats"),
+      where("participants", "array-contains", currentUser.id),
+      where("chatType", "==", "group"),
+      where("isArchived", "==", false)
+    );
+    
+    const groupsSnap = await getDocs(groupsQuery);
+    
+    // Create a map of existing conversation IDs for quick lookup
+    const existingIds = new Set(conversations.map(c => c.id));
+    
+    groupsSnap.forEach(doc => {
+      const chatData = doc.data();
+      
+      // Only add if not already in conversations
+      if (!existingIds.has(chatData.chatId)) {
+        const groupConv = createConversationObject(chatData, true);
+        conversations.push(groupConv);
+        existingIds.add(chatData.chatId);
+      }
+    });
+    
+    // Sort conversations by name
+    conversations.sort((a, b) => a.name.localeCompare(b.name));
+    
+    renderConversations();
+  } catch (error) {
+    console.error("Error loading group chats:", error);
+  }
 }
 
 // ==================== CHAT MANAGEMENT ====================
@@ -411,6 +706,136 @@ async function openOrCreateChat(otherUserId) {
 
   loadMessages(chatId);
   updateChatHeader(otherUserId);
+}
+
+
+async function createGroupChat(groupName, participants, groupAdmins = []) {
+  if (!currentUser || !currentUser.id) {
+    showToast("Please log in to create a group");
+    return;
+  }
+  
+  if (!groupName || groupName.trim() === "") {
+    showToast("Please enter a group name");
+    return;
+  }
+  
+  if (participants.length < 2) {
+    showToast("Group must have at least 2 participants");
+    return;
+  }
+  
+  // Add current user to participants if not already included
+  const allParticipants = [...new Set([currentUser.id, ...participants])];
+  
+  // Set group admins (default: creator is admin)
+  const admins = groupAdmins.length > 0 ? groupAdmins : [currentUser.id];
+  
+  // Generate unique group ID - use a more consistent method
+  const groupId = 'group_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+  
+  try {
+    // First check if group already exists (to prevent duplicates)
+    const existingGroupsQuery = query(
+      collection(db, "chats"),
+      where("chatType", "==", "group"),
+      where("chatName", "==", groupName.trim()),
+      where("participants", "array-contains", currentUser.id)
+    );
+    
+    const existingGroups = await getDocs(existingGroupsQuery);
+    
+    if (!existingGroups.empty) {
+      // Group with same name already exists for current user
+      const existingGroup = existingGroups.docs[0];
+      showToast(`Group "${groupName}" already exists`);
+      
+      // Open the existing group instead
+      state.currentChatId = existingGroup.id;
+      loadMessages(existingGroup.id);
+      
+      // Update UI
+      const groupData = existingGroup.data();
+      updateGroupHeader(existingGroup.id);
+      
+      return existingGroup.id;
+    }
+    
+    // Create new group
+    const chatRef = doc(db, "chats", groupId);
+    
+    await setDoc(chatRef, {
+      chatId: groupId,
+      chatType: "group",
+      chatName: groupName.trim(),
+      participants: allParticipants,
+      groupAdmins: admins,
+      createdBy: currentUser.id,
+      schoolId: currentUser.schoolName,
+      createdAt: serverTimestamp(),
+      isArchived: false,
+      lastMessage: "",
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      memberCount: allParticipants.length
+    });
+    
+    console.log("Group created successfully:", groupId);
+    
+    // Create group conversation object
+    const groupConversation = {
+      id: groupId,
+      name: groupName.trim(),
+      initials: "👥",
+      gradient: "gradient-2",
+      lastMessage: "",
+      time: formatTime(new Date()),
+      unread: 0,
+      online: false,
+      type: "group",
+      role: "group",
+      email: "",
+      isGroupAdmin: true,
+      memberCount: allParticipants.length
+    };
+    
+    // Add to conversations array immediately
+    conversations.push(groupConversation);
+    
+    // Add to cache
+    chatCache.set(groupId, {
+      chatId: groupId,
+      chatName: groupName.trim(),
+      chatType: "group",
+      participants: allParticipants,
+      groupAdmins: admins,
+      memberCount: allParticipants.length
+    });
+    
+    state.currentChatId = groupId;
+    
+    // Load messages for this group
+    loadMessages(groupId);
+    
+    // Update UI
+    updateGroupHeader(groupId);
+    
+    // Re-render conversations to show the new group
+    renderConversations();
+    
+    // Mark the group as active in sidebar
+    document.querySelectorAll('.conversation-item').forEach(item => {
+      item.classList.remove('active');
+    });
+    
+    showToast(`Group "${groupName}" created successfully!`);
+    return groupId;
+    
+  } catch (error) {
+    console.error("Error creating group:", error);
+    showToast(`Failed to create group: ${error.message}`);
+    return null;
+  }
 }
 
 async function fetchUserById(userId) {
@@ -589,6 +1014,13 @@ async function sendMessage() {
   console.log("Current chat ID:", state.currentChatId);
   console.log("Current user:", currentUser);
   console.log("Current user ID:", currentUser?.id);
+
+  const chatExists = await verifyChatExists(state.currentChatId);
+  if (!chatExists) {
+    showToast("Chat not found or you're not a participant");
+    state.currentChatId = null;
+    return;
+  }
   
   if (!text) {
     console.log("ERROR: No text to send");
@@ -616,10 +1048,16 @@ async function sendMessage() {
     console.log("Chat exists:", chatSnap.exists());
     
     if (!chatSnap.exists()) {
+      // If chat doesn't exist and it's a group, this is an error
+      if (state.currentChatId.startsWith('group_')) {
+        showToast("Group chat not found. Please refresh.");
+        return;
+      }
+      
+      // Handle personal chat creation (existing code)
       console.log("ERROR: Chat document does not exist");
       showToast("Chat not found. Creating one...");
       
-      // Get the other user ID
       const otherUserId = getOtherUserIdFromChat();
       console.log("Other user ID:", otherUserId);
       
@@ -628,7 +1066,6 @@ async function sendMessage() {
         return;
       }
       
-      // Fetch other user data
       const otherUserData = await fetchUserById(otherUserId);
       console.log("Other user data:", otherUserData);
       
@@ -637,7 +1074,6 @@ async function sendMessage() {
         return;
       }
       
-      // Create the chat document
       await setDoc(chatRef, {
         chatId: state.currentChatId,
         chatType: "direct",
@@ -671,6 +1107,7 @@ async function sendMessage() {
       return;
     }
 
+    // For groups, all participants except sender are receivers
     const receiverIds = chat.participants.filter(id => id !== currentUser.id);
     console.log("Receiver IDs:", receiverIds);
 
@@ -685,7 +1122,7 @@ async function sendMessage() {
       readBy: [currentUser.id],
       isDeleted: false,
       createdAt: serverTimestamp(),
-      timestamp: new Date().toISOString() // Add this for easier debugging
+      timestamp: new Date().toISOString()
     };
 
     console.log("Saving message data:", messageData);
@@ -705,6 +1142,9 @@ async function sendMessage() {
 
     console.log("Chat document updated");
 
+    // Update the conversation's last message in the UI
+    updateConversationLastMessage(state.currentChatId, text);
+
     // Clear input
     input.value = "";
     autoResizeTextarea(input);
@@ -717,9 +1157,57 @@ async function sendMessage() {
     console.error("Error details:", error);
     console.error("Error message:", error.message);
     console.error("Error code:", error.code);
-    console.error("Error stack:", error.stack);
     
-    showToast(`Failed to send message: ${error.message}`);
+    // Check for specific Firestore errors
+    if (error.code === 'permission-denied') {
+      showToast("You don't have permission to send messages in this chat");
+    } else if (error.code === 'not-found') {
+      showToast("Chat not found. Please select a valid chat.");
+      // Clear the current chat ID to prevent further errors
+      state.currentChatId = null;
+    } else if (error.code === 'unavailable') {
+      showToast("Network error. Please check your connection.");
+    } else {
+      showToast(`Failed to send message: ${error.message}`);
+    }
+  }
+}
+
+// Add this helper function
+function updateConversationLastMessage(chatId, message) {
+  const conversation = conversations.find(c => c.id === chatId);
+  if (conversation) {
+    conversation.lastMessage = message;
+    conversation.time = formatTime(new Date());
+    renderConversations();
+  }
+}
+
+async function verifyChatExists(chatId) {
+  try {
+    const chatRef = doc(db, "chats", chatId);
+    const chatSnap = await getDoc(chatRef);
+    
+    if (!chatSnap.exists()) {
+      console.error(`Chat ${chatId} does not exist in Firestore`);
+      return false;
+    }
+    
+    const chatData = chatSnap.data();
+    
+    // Verify current user is a participant
+    if (!chatData.participants || !chatData.participants.includes(currentUser.id)) {
+      console.error(`User ${currentUser.id} is not a participant in chat ${chatId}`);
+      return false;
+    }
+    
+    // Update cache
+    chatCache.set(chatId, chatData);
+    return true;
+    
+  } catch (error) {
+    console.error("Error verifying chat:", error);
+    return false;
   }
 }
 
@@ -728,33 +1216,44 @@ function renderConversations() {
   const container = document.getElementById('conversations');
   if (!container) return;
 
+  // We need to load group conversations from Firestore
+  // For now, we'll filter based on chatType
   const filtered = conversations.filter(conv => {
     switch (state.currentFilter) {
       case 'all': return true;
       case 'unread': return conv.unread > 0;
+      case 'personal': return conv.type === 'personal';
+      case 'group': return conv.type === 'group';
       default: return conv.type === state.currentFilter;
     }
   });
 
-  container.innerHTML = filtered.map(conv => `
-    <div class="conversation-item ${conv.id === getOtherUserIdFromChat() ? 'active' : ''}" 
-         onclick="selectConversation('${conv.id}')"
-         data-type="${conv.type}"
-         data-role="${conv.role}">
-      <div class="avatar ${conv.gradient}">
-        <div class="avatar-initials">${conv.initials}</div>
-        ${conv.online ? '<div class="online-indicator"></div>' : ''}
-      </div>
-      <div class="conversation-content">
-        <div class="conversation-top">
-          <div class="conversation-name">${conv.name} <span class="user-role-badge">${conv.role}</span></div>
-          <div class="conversation-time">${conv.time}</div>
+  container.innerHTML = filtered.map(conv => {
+    const isGroup = conv.type === 'group';
+    const groupIndicator = isGroup ? '<span class="group-admin-badge">Group</span>' : '';
+    
+    return `
+      <div class="conversation-item ${conv.id === getOtherUserIdFromChat() ? 'active' : ''}" 
+           onclick="selectConversation('${conv.id}')"
+           data-type="${conv.type}"
+           data-role="${conv.role}">
+        <div class="avatar ${isGroup ? 'gradient-2' : conv.gradient}">
+          <div class="avatar-initials">${isGroup ? '👥' : conv.initials}</div>
+          ${conv.online && !isGroup ? '<div class="online-indicator"></div>' : ''}
         </div>
-        <div class="conversation-preview">${conv.lastMessage || 'No messages yet'}</div>
+        <div class="conversation-content">
+          <div class="conversation-top">
+            <div class="conversation-name">${conv.name} ${groupIndicator}</div>
+            <div class="conversation-time">${conv.time}</div>
+          </div>
+          <div class="conversation-preview">
+            ${isGroup ? '👥 ' : ''}${conv.lastMessage || 'No messages yet'}
+          </div>
+        </div>
+        ${conv.unread > 0 ? `<div class="unread-badge">${conv.unread}</div>` : ''}
       </div>
-      ${conv.unread > 0 ? `<div class="unread-badge">${conv.unread}</div>` : ''}
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 function renderMessages() {
@@ -790,16 +1289,46 @@ function renderMessages() {
     
     const isReceived = msg.type === 'received';
     let avatarHtml = '';
+    let senderNameHtml = '';
     
-    if (isReceived) {
-      const sender = conversations.find(c => c.id === msg.senderId);
-      const initials = sender ? sender.initials : '??';
+    // For group chats and received messages, show sender info
+    const isGroupChat = state.currentChatId?.startsWith('group_');
+    
+    if (isReceived || isGroupChat) {
+      // Try to get sender info from conversations or user cache
+      let senderName = "Unknown";
       
-      avatarHtml = `
-        <div class="message-avatar avatar gradient-1">
-          <div class="avatar-initials" style="font-size: 14px;">${initials}</div>
-        </div>
-      `;
+      if (msg.senderId === currentUser.id) {
+        senderName = "You";
+      } else {
+        const sender = conversations.find(c => c.id === msg.senderId);
+        if (sender) {
+          senderName = sender.name;
+        } else {
+          // Try to fetch from userCache
+          const userData = userCache.get(msg.senderId);
+          if (userData) {
+            senderName = userData.name;
+          }
+        }
+      }
+      
+      // Show sender name in group chats
+      if (isGroupChat) {
+        senderNameHtml = `<div class="message-sender">${senderName}</div>`;
+      }
+      
+      // Show avatar for received messages in group chats
+      if (isReceived || isGroupChat) {
+        const sender = conversations.find(c => c.id === msg.senderId);
+        const initials = sender ? sender.initials : '??';
+        
+        avatarHtml = `
+          <div class="message-avatar avatar gradient-1">
+            <div class="avatar-initials" style="font-size: 14px;">${initials}</div>
+          </div>
+        `;
+      }
     }
 
     // Add timestamp with hover tooltip
@@ -817,6 +1346,7 @@ function renderMessages() {
       <div class="message ${msg.type}" data-message-id="${msg.id}" data-sender-id="${msg.senderId}" data-timestamp="${msg.rawDate?.toISOString() || ''}">
         ${avatarHtml}
         <div class="message-content-wrapper">
+          ${senderNameHtml}
           <div class="message-bubble">
             <div class="message-text">${msg.text}</div>
           </div>
@@ -834,24 +1364,71 @@ function renderMessages() {
   }, 100);
 }
 
+
+
 // ==================== UI INTERACTION FUNCTIONS ====================
-function selectConversation(userId) {
+function selectConversation(chatId) {
+  console.log("selectConversation called with:", chatId);
+  
   if (state.currentChatUnsubscribe) {
     state.currentChatUnsubscribe();
   }
 
-  openOrCreateChat(String(userId));
+  // Check if it's a group chat (starts with 'group_')
+  if (chatId.startsWith('group_')) {
+    // Open group chat
+    openGroupChat(chatId);
+  } else {
+    // Open personal chat
+    openOrCreateChat(String(chatId));
+  }
   
+  // Update UI - mark as active
   document.querySelectorAll('.conversation-item').forEach(item => {
     item.classList.remove('active');
   });
   
-  const clickedItem = document.querySelector(`[onclick*="selectConversation('${userId}')"]`);
+  const clickedItem = document.querySelector(`[onclick*="selectConversation('${chatId}')"]`);
   if (clickedItem) {
     clickedItem.classList.add('active');
   }
+}
 
-  updateChatHeader(userId);
+async function openGroupChat(groupId) {
+  console.log("openGroupChat called with groupId:", groupId);
+  
+  state.currentChatId = groupId;
+
+  try {
+    const chatRef = doc(db, "chats", groupId);
+    const chatSnap = await getDoc(chatRef);
+
+    if (chatSnap.exists()) {
+      const chatData = chatSnap.data();
+      chatCache.set(groupId, chatData);
+      
+      // Ensure the group exists in conversations
+      const exists = conversations.find(c => c.id === groupId);
+      if (!exists) {
+        const groupConv = createConversationObject(chatData, true);
+        conversations.push(groupConv);
+        renderConversations();
+      }
+      
+      loadMessages(groupId);
+      updateGroupHeader(groupId);
+    } else {
+      console.error("Group chat not found:", groupId);
+      showToast("Group chat not found");
+      
+      // Remove from conversations if it doesn't exist
+      conversations = conversations.filter(c => c.id !== groupId);
+      renderConversations();
+    }
+  } catch (error) {
+    console.error("Error opening group chat:", error);
+    showToast("Error loading group chat");
+  }
 }
 
 function updateChatHeader(userId) {
@@ -885,6 +1462,12 @@ function updateChatHeader(userId) {
 
 function getOtherUserIdFromChat() {
   if (!state.currentChatId) return null;
+  
+  // If it's a group chat, return null (no single "other user")
+  if (state.currentChatId.startsWith('group_')) {
+    return null;
+  }
+  
   const [id1, id2] = state.currentChatId.split("_");
   return id1 === currentUser.id ? id2 : id1;
 }
@@ -1193,15 +1776,19 @@ function toggleSetting(setting) {
 }
 
 // ==================== MISCELLANEOUS UI FUNCTIONS ====================
-function filterChats(filter) {
+function filterChats(filter, fromEvent = false) {
   state.currentFilter = filter;
   
   document.querySelectorAll('.chat-tab').forEach(tab => {
     tab.classList.remove('active');
   });
   
-  if (event?.currentTarget) {
+  if (fromEvent && event?.currentTarget) {
     event.currentTarget.classList.add('active');
+  } else {
+    // Find the tab with the matching filter and activate it
+    const tab = document.querySelector(`.chat-tab[onclick*="filterChats('${filter}')"]`);
+    if (tab) tab.classList.add('active');
   }
   
   renderConversations();
@@ -1286,8 +1873,6 @@ function init() {
     currentChatName.textContent = "Loading...";
   }
   
-  // Don't redirect immediately - wait for auth state
-  // The auth.onAuthStateChanged listener will handle redirects
   
   // Set user name from localStorage if available
   const userName = localStorage.getItem('userName');
@@ -1315,6 +1900,10 @@ const exposedFunctions = {
   
   // Chat filter functions
   filterChats, startNewChat,
+
+  // Group functions
+  openGroupCreateModal, createGroupFromModal, closeGroupCreateModal, 
+  toggleParticipantSelection, searchGroupParticipants,
   
   // File and voice functions
   handleFileSelect, startVoiceRecording, cancelRecording, sendVoiceMessage,

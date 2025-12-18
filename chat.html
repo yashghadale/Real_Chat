@@ -30,9 +30,15 @@
                 </div>
             </div>
 
+            <!-- Update the chat-tabs section in sidebar -->
             <div class="chat-tabs">
                 <button class="chat-tab active" onclick="filterChats('all')">All</button>
                 <button class="chat-tab" onclick="filterChats('unread')">Unread</button>
+                <button class="chat-tab" onclick="filterChats('personal')">Direct</button>
+                <button class="chat-tab" onclick="filterChats('group')">Groups</button>
+                <button class="icon-btn" onclick="openGroupCreateModal()" title="Create Group" style="margin-left: auto;">
+                    <span>➕</span>
+                </button>
             </div>
 
             <div class="conversations" id="conversations">
@@ -296,6 +302,71 @@
         <button class="modal-close" style="position: absolute; top: 20px; right: 20px; z-index: 10;" onclick="closeImagePreview()">×</button>
         <div class="image-preview-content">
             <img id="previewImage" src="" alt="Preview">
+        </div>
+    </div>
+
+    <!-- Group Creation Modal -->
+    <div class="modal-overlay" id="groupCreateModal" onclick="closeModalOnOverlay(event, 'groupCreateModal')">
+        <div class="modal">
+            <div class="modal-header">
+            <h2 class="modal-title">Create New Group</h2>
+            <button class="modal-close" onclick="closeGroupCreateModal()">×</button>
+            </div>
+            
+            <div class="group-create-content">
+            <div class="form-group">
+                <label for="groupNameInput" class="form-label">Group Name</label>
+                <input 
+                type="text" 
+                id="groupNameInput" 
+                class="form-input" 
+                placeholder="Enter group name..."
+                maxlength="50"
+                >
+                <div class="form-hint">Maximum 50 characters</div>
+            </div>
+            
+            <div class="form-group">
+                <div class="form-label">Select Participants</div>
+                <div class="search-box" style="margin-bottom: 12px;">
+                <input 
+                    type="text" 
+                    id="groupSearchInput" 
+                    placeholder="Search users..."
+                    oninput="searchGroupParticipants(this.value)"
+                >
+                </div>
+                
+                <div class="participants-list" id="participantsList">
+                <!-- Participants will be populated by JS -->
+                </div>
+                
+                <div class="selected-participants" id="selectedParticipants">
+                <div class="selected-header">
+                    <span>Selected: </span>
+                    <span class="selected-count" id="selectedCount">0</span>
+                </div>
+                <div class="selected-chips" id="selectedChips">
+                    <!-- Selected participant chips will appear here -->
+                </div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label class="checkbox-label">
+                <input type="checkbox" id="makeAdminCheckbox" checked>
+                <span>Make selected users group admins</span>
+                </label>
+                <div class="form-hint">Group admins can add/remove members and change group info</div>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeGroupCreateModal()">Cancel</button>
+                <button class="btn-primary" onclick="createGroupFromModal()" id="createGroupBtn" disabled>
+                Create Group
+                </button>
+            </div>
+            </div>
         </div>
     </div>
 
