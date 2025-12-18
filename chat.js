@@ -117,6 +117,11 @@ auth.onAuthStateChanged(async (user) => {
 
 async function logout() {
     try {
+        // Clean up listeners
+        if (state.currentChatUnsubscribe) {
+            state.currentChatUnsubscribe();
+        }
+        
         await auth.signOut();
         localStorage.clear();
         showToast("Logged out successfully");
@@ -1625,29 +1630,45 @@ function formatFileSize(bytes) {
 
 // ==================== UI INTERACTION FUNCTIONS ====================
 function selectConversation(chatId) {
-  console.log("selectConversation called with:", chatId);
-  
-  if (state.currentChatUnsubscribe) {
-    state.currentChatUnsubscribe();
-  }
+  try {
+    console.log("selectConversation called with:", chatId);
+    
+    if (!chatId) {
+      console.error("No chatId provided");
+      return;
+    }
+    
+    if (state.currentChatUnsubscribe) {
+      state.currentChatUnsubscribe();
+    }
 
-  // Check if it's a group chat (starts with 'group_')
-  if (chatId.startsWith('group_')) {
-    // Open group chat
-    openGroupChat(chatId);
-  } else {
-    // Open personal chat
-    openOrCreateChat(String(chatId));
-  }
-  
-  // Update UI - mark as active
-  document.querySelectorAll('.conversation-item').forEach(item => {
-    item.classList.remove('active');
-  });
-  
-  const clickedItem = document.querySelector(`[onclick*="selectConversation('${chatId}')"]`);
-  if (clickedItem) {
-    clickedItem.classList.add('active');
+    // Check if it's a group chat (starts with 'group_')
+    if (chatId.startsWith('group_')) {
+      // Open group chat
+      if (typeof openGroupChat === 'function') {
+        openGroupChat(chatId);
+      } else {
+        console.error("openGroupChat function not found");
+        showToast("Error opening group chat");
+        return;
+      }
+    } else {
+      // Open personal chat
+      openOrCreateChat(String(chatId));
+    }
+    
+    // Update UI - mark as active
+    document.querySelectorAll('.conversation-item').forEach(item => {
+      item.classList.remove('active');
+    });
+    
+    const clickedItem = document.querySelector(`[onclick*="selectConversation('${chatId}')"]`);
+    if (clickedItem) {
+      clickedItem.classList.add('active');
+    }
+  } catch (error) {
+    console.error("Error in selectConversation:", error);
+    showToast("Error selecting conversation");
   }
 }
 
@@ -2147,7 +2168,7 @@ const exposedFunctions = {
 
   // Group functions
   openGroupCreateModal, createGroupFromModal, closeGroupCreateModal, 
-  toggleParticipantSelection, searchGroupParticipants,
+  toggleParticipantSelection, searchGroupParticipants, openGroupChat,
   
   // File and voice functions
   startVoiceRecording, cancelRecording, sendVoiceMessage, 
