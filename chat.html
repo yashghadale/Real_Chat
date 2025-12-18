@@ -32,8 +32,6 @@
 
             <div class="chat-tabs">
                 <button class="chat-tab active" onclick="filterChats('all')">All</button>
-                <button class="chat-tab" onclick="filterChats('personal')">Personal</button>
-                <button class="chat-tab" onclick="filterChats('groups')">Groups</button>
                 <button class="chat-tab" onclick="filterChats('unread')">Unread</button>
             </div>
 
@@ -49,7 +47,7 @@
                     <span>←</span>
                 </button>
                 <div class="chat-header-left">
-                    <div class="avatar gradient-1" id="currentChatAvatar" onclick="toggleProfileModal()">
+                    <div class="avatar gradient-1" id="currentChatAvatar">
                         <div class="avatar-initials">SR</div>
                         <div class="online-indicator"></div>
                     </div>
@@ -113,6 +111,7 @@
                             rows="1"
                             onkeydown="handleInputKeydown(event)"
                             oninput="autoResizeTextarea(this)"
+                            style="width: 100%; border: none; outline: none; resize: none; font-family: inherit;"
                         ></textarea>
                         <div class="input-actions">
                             <button class="icon-btn" onclick="startVoiceRecording()" title="Voice message">
@@ -183,28 +182,28 @@
                 <button class="modal-close" onclick="toggleProfileModal()">×</button>
             </div>
             <div class="profile-section">
-                <div class="profile-avatar avatar gradient-1">
-                    <div class="avatar-initials" style="font-size: 48px;">SR</div>
+                <div class="profile-avatar avatar gradient-1" id="profileAvatar">
+                    <div class="avatar-initials" style="font-size: 48px;" id="profileInitials">US</div>
                 </div>
-                <h3 class="profile-name">Sarah Rodriguez</h3>
-                <p class="profile-status">Available to chat</p>
+                <h3 class="profile-name" id="profileName">Loading...</h3>
+                <p class="profile-status" id="profileRole">User</p>
             </div>
             <div class="profile-info">
                 <div class="info-item">
-                    <div class="info-label">Phone</div>
-                    <div class="info-value">+1 (555) 123-4567</div>
-                </div>
-                <div class="info-item">
                     <div class="info-label">Email</div>
-                    <div class="info-value">sarah.rodriguez@example.com</div>
+                    <div class="info-value" id="profileEmail">Loading...</div>
                 </div>
                 <div class="info-item">
-                    <div class="info-label">Bio</div>
-                    <div class="info-value">Product Designer | Coffee Enthusiast | Adventure Seeker ✨</div>
+                    <div class="info-label">Role</div>
+                    <div class="info-value" id="profileRoleDetail">Loading...</div>
+                </div>
+                <div class="info-item" id="profileClassSection" style="display: none;">
+                    <div class="info-label">Class</div>
+                    <div class="info-value" id="profileClass">Loading...</div>
                 </div>
                 <div class="info-item">
-                    <div class="info-label">Location</div>
-                    <div class="info-value">San Francisco, CA</div>
+                    <div class="info-label">School</div>
+                    <div class="info-value" id="profileSchool">Loading...</div>
                 </div>
             </div>
         </div>
@@ -306,7 +305,20 @@
     <script type="module" src="chat.js"></script>
 
     <!-- Display logged-in user name from Firestore -->
-    
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Chat app initialized');
+            
+            // Set initial user name if available
+            const userName = localStorage.getItem('userName');
+            const currentChatName = document.getElementById('currentChatName');
+            
+            if (userName && currentChatName && currentChatName.textContent === 'Loading...') {
+                currentChatName.textContent = userName;
+            }
+        });
+    </script>
 
 </body>
 </html>

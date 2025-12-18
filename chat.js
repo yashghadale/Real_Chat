@@ -4,38 +4,51 @@ import {
   addDoc, setDoc, updateDoc, onSnapshot, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-// Constants
-const DEFAULT_FILTER = 'all';
-const EMOJI_CATEGORIES = {
-  smileys: ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙', '😋', '😛', '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐', '😑', '😶', '😏', '😒', '🙄', '😬', '🤥', '😌', '😔', '😪', '🤤', '😴', '😷', '🤒', '🤕', '🤢', '🤮', '🤧', '🥵', '🥶', '🥴', '😵', '🤯', '🤠', '🥳', '😎', '🤓', '🧐'],
-  gestures: ['👋', '🤚', '🖐', '✋', '🖖', '👌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦿', '🦵', '🦶'],
-  hearts: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟'],
-  celebrations: ['🎉', '🎊', '🎈', '🎁', '🎀', '🎂', '🍰', '🧁', '🎃', '🎄', '🎆', '🎇', '🧨', '✨', '🎋', '🎍', '🎎', '🎏', '🎐', '🎑', '🧧', '🏮', '🎗️', '🎟️', '🎫', '🏆', '🥇', '🥈', '🥉'],
-  objects: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '⛳', '🪁', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽', '🛹', '🛼', '⛸️', '🥌', '🎿', '⛷️', '🏂']
+// ==================== CONSTANTS & CONFIGURATION ====================
+const CONFIG = {
+  DEFAULT_FILTER: 'all',
+  DEFAULT_RESPONSES: [
+    'That\'s interesting! Tell me more 😊',
+    'Absolutely! I completely agree',
+    'Sounds good to me!',
+    'Let me think about that...',
+    'Great idea! 🎉',
+    'I see what you mean',
+    'Perfect! When should we start?',
+    'Thanks for sharing that!'
+  ],
+  EMOJI_CATEGORIES: {
+    smileys: ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙', '😋', '😛', '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐', '😑', '😶', '😏', '😒', '🙄', '😬', '🤥', '😌', '😔', '😪', '🤤', '😴', '😷', '🤒', '🤕', '🤢', '🤮', '🤧', '🥵', '🥶', '🥴', '😵', '🤯', '🤠', '🥳', '😎', '🤓', '🧐'],
+    gestures: ['👋', '🤚', '🖐', '✋', '🖖', '👌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦿', '🦵', '🦶'],
+    hearts: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟'],
+    celebrations: ['🎉', '🎊', '🎈', '🎁', '🎀', '🎂', '🍰', '🧁', '🎃', '🎄', '🎆', '🎇', '🧨', '✨', '🎋', '🎍', '🎎', '🎏', '🎐', '🎑', '🧧', '🏮', '🎗️', '🎟️', '🎫', '🏆', '🥇', '🥈', '🥉'],
+    objects: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '⛳', '🪁', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽', '🛹', '🛼', '⛸️', '🥌', '🎿', '⛷️', '🏂']
+  },
+  ROLE_GRADIENTS: {
+    teacher: "gradient-2",
+    student: "gradient-3",
+    parent: "gradient-4",
+    admin: "gradient-5"
+  }
 };
 
-const DEFAULT_RESPONSES = [
-  'That\'s interesting! Tell me more 😊',
-  'Absolutely! I completely agree',
-  'Sounds good to me!',
-  'Let me think about that...',
-  'Great idea! 🎉',
-  'I see what you mean',
-  'Perfect! When should we start?',
-  'Thanks for sharing that!'
-];
-
-// State Management
+// ==================== STATE MANAGEMENT ====================
 let currentUser = null;
 let currentUserDocId = null;
-let state = {
+let conversations = [];
+let currentMessages = [];
+const userCache = new Map();
+const chatCache = new Map();
+
+const state = {
   currentChatId: null,
   selectedMessageId: null,
   replyingTo: null,
   isRecording: false,
   recordingStartTime: null,
   recordingInterval: null,
-  currentFilter: DEFAULT_FILTER,
+  currentFilter: CONFIG.DEFAULT_FILTER,
+  currentChatUnsubscribe: null,
   settings: {
     notifications: true,
     sound: true,
@@ -46,15 +59,7 @@ let state = {
   }
 };
 
-let conversations = [];
-let currentMessages = [];
-
-// Cache for frequently accessed data
-const userCache = new Map();
-const chatCache = new Map();
-
 // ==================== INITIALIZATION ====================
-
 auth.onAuthStateChanged(async (user) => {
   if (!user) {
     window.location.href = "login.html";
@@ -75,15 +80,14 @@ auth.onAuthStateChanged(async (user) => {
     currentUserDocId = docSnap.id;
     userCache.set(currentUser.id, currentUser);
 
-    await Promise.all([loadVisibleUsers(), loadUserChats()]);
+    await loadVisibleUsers();
   } catch (error) {
     console.error("Auth state change error:", error);
     showToast("Error loading user data");
   }
 });
 
-// ==================== CORE FUNCTIONS ====================
-
+// ==================== CORE DATA FUNCTIONS ====================
 async function loadVisibleUsers() {
   try {
     let userQueries = [];
@@ -119,7 +123,6 @@ async function loadVisibleUsers() {
 }
 
 // ==================== QUERY BUILDERS ====================
-
 async function getAdminQueries() {
   return [
     query(
@@ -143,7 +146,6 @@ async function getTeacherQueries() {
 
   if (teacherClassNames.length === 0) return queries;
 
-  // Get students in teacher's classes
   const studentsQuery = query(
     collection(db, "users"),
     where("schoolName", "==", currentUser.schoolName),
@@ -154,7 +156,6 @@ async function getTeacherQueries() {
   
   queries.push(studentsQuery);
 
-  // Get parents of those students
   const studentsSnap = await getDocs(studentsQuery);
   const studentIds = studentsSnap.docs.map(doc => doc.data().id);
   
@@ -182,7 +183,6 @@ async function getStudentQueries() {
   }
 
   const queries = [
-    // Classmates
     query(
       collection(db, "users"),
       where("schoolName", "==", currentUser.schoolName),
@@ -190,7 +190,6 @@ async function getStudentQueries() {
       where("className", "array-contains-any", studentClassNames),
       where("isActive", "==", true)
     ),
-    // Teachers
     query(
       collection(db, "users"),
       where("schoolName", "==", currentUser.schoolName),
@@ -200,7 +199,6 @@ async function getStudentQueries() {
     )
   ];
 
-  // Parents (try multiple approaches)
   const parentQueries = [];
   
   if (currentUser.parentIds?.length > 0) {
@@ -225,7 +223,6 @@ async function getStudentQueries() {
     )
   );
 
-  // Use first non-empty parent query
   for (const parentQuery of parentQueries) {
     const snap = await getDocs(parentQuery);
     if (!snap.empty) {
@@ -246,7 +243,6 @@ async function getParentQueries() {
   }
 
   const queries = [
-    // Their children
     query(
       collection(db, "users"),
       where("schoolName", "==", currentUser.schoolName),
@@ -256,7 +252,6 @@ async function getParentQueries() {
     )
   ];
 
-  // Get children's classes for teacher queries
   const childrenSnap = await getDocs(queries[0]);
   const childrenClasses = new Set();
   
@@ -283,7 +278,6 @@ async function getParentQueries() {
 }
 
 // ==================== HELPER FUNCTIONS ====================
-
 function processUsers(snap) {
   return snap.docs
     .filter(d => d.data().id !== currentUser.id)
@@ -312,18 +306,11 @@ function createConversationObject(userData) {
     ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
     : nameParts[0].substring(0, 2).toUpperCase();
   
-  const gradientMap = {
-    teacher: "gradient-2",
-    student: "gradient-3",
-    parent: "gradient-4",
-    admin: "gradient-5"
-  };
-  
   return {
     id: userData.id,
     name: userData.name,
     initials,
-    gradient: gradientMap[userData.role] || "gradient-1",
+    gradient: CONFIG.ROLE_GRADIENTS[userData.role] || "gradient-1",
     lastMessage: "",
     time: "",
     unread: 0,
@@ -339,12 +326,12 @@ function generateChatId(id1, id2) {
 }
 
 // ==================== CHAT MANAGEMENT ====================
-
 async function openOrCreateChat(otherUserId) {
+  console.log("openOrCreateChat called with otherUserId:", otherUserId);
+  
   const chatId = generateChatId(currentUser.id, otherUserId);
   state.currentChatId = chatId;
 
-  // Check cache first
   if (chatCache.has(chatId)) {
     loadMessages(chatId);
     updateChatHeader(otherUserId);
@@ -382,7 +369,6 @@ async function openOrCreateChat(otherUserId) {
 }
 
 async function fetchUserById(userId) {
-  // Check cache first
   if (userCache.has(userId)) {
     return userCache.get(userId);
   }
@@ -408,32 +394,198 @@ async function fetchUserById(userId) {
 }
 
 function loadMessages(chatId) {
-  const msgRef = collection(db, "chats", chatId, "messages");
-  const q = query(msgRef, orderBy("createdAt"));
+  console.log("loadMessages called for chatId:", chatId);
+  
+  if (state.currentChatUnsubscribe) {
+    state.currentChatUnsubscribe();
+  }
 
-  const unsubscribe = onSnapshot(q, snap => {
+  const msgRef = collection(db, "chats", chatId, "messages");
+  const q = query(msgRef, orderBy("createdAt", "asc"));
+
+  state.currentChatUnsubscribe = onSnapshot(q, (snap) => {
+    console.log("Messages snapshot received, doc count:", snap.docs.length);
+    
     currentMessages = snap.docs.map(doc => {
       const m = doc.data();
+      const messageType = m.senderId === currentUser.id ? "sent" : "received";
+      
+      let timeStr = "Just now";
+      if (m.createdAt?.toDate) {
+        try {
+          timeStr = m.createdAt.toDate().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (e) {
+          console.warn("Error formatting time:", e);
+        }
+      }
+      
       return {
         id: doc.id,
-        type: m.senderId === currentUser.id ? "sent" : "received",
-        text: m.text,
-        time: m.createdAt?.toDate().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit"
-        })
+        type: messageType,
+        text: m.text || "",
+        time: timeStr,
+        senderId: m.senderId
       };
     });
-
+    
+    console.log("All messages loaded:", currentMessages.length);
     renderMessages();
+    
+  }, (error) => {
+    console.error("Error in messages listener:", error);
+    showToast("Error loading messages");
   });
-
-  // Store unsubscribe function for cleanup
-  state.currentChatUnsubscribe = unsubscribe;
 }
 
-// ==================== UI RENDERING ====================
+// ==================== MESSAGE FUNCTIONS ====================
+async function sendMessage() {
+  console.log("=== sendMessage() STARTED ===");
+  
+  const input = document.getElementById("messageInput");
+  const text = input.value.trim();
+  
+  console.log("Text to send:", text);
+  console.log("Current chat ID:", state.currentChatId);
+  console.log("Current user:", currentUser);
+  console.log("Current user ID:", currentUser?.id);
+  
+  if (!text) {
+    console.log("ERROR: No text to send");
+    showToast("Please type a message");
+    return;
+  }
+  
+  if (!state.currentChatId) {
+    console.log("ERROR: No chat selected");
+    showToast("Please select a conversation first");
+    return;
+  }
+  
+  if (!currentUser || !currentUser.id) {
+    console.log("ERROR: User not authenticated");
+    showToast("Please log in again");
+    return;
+  }
 
+  try {
+    console.log("Fetching chat document...");
+    const chatRef = doc(db, "chats", state.currentChatId);
+    const chatSnap = await getDoc(chatRef);
+    
+    console.log("Chat exists:", chatSnap.exists());
+    
+    if (!chatSnap.exists()) {
+      console.log("ERROR: Chat document does not exist");
+      showToast("Chat not found. Creating one...");
+      
+      // Get the other user ID
+      const otherUserId = getOtherUserIdFromChat();
+      console.log("Other user ID:", otherUserId);
+      
+      if (!otherUserId) {
+        showToast("Cannot create chat: Invalid user");
+        return;
+      }
+      
+      // Fetch other user data
+      const otherUserData = await fetchUserById(otherUserId);
+      console.log("Other user data:", otherUserData);
+      
+      if (!otherUserData) {
+        showToast("Cannot create chat: User not found");
+        return;
+      }
+      
+      // Create the chat document
+      await setDoc(chatRef, {
+        chatId: state.currentChatId,
+        chatType: "direct",
+        chatName: otherUserData.name,
+        participants: [currentUser.id, otherUserId],
+        schoolId: currentUser.schoolName,
+        createdBy: currentUser.id,
+        createdAt: serverTimestamp(),
+        isArchived: false,
+        lastMessage: text,
+        lastMessageAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      
+      console.log("Chat document created successfully");
+      chatCache.set(state.currentChatId, { 
+        chatId: state.currentChatId, 
+        chatName: otherUserData.name 
+      });
+    } else {
+      console.log("Chat data:", chatSnap.data());
+      chatCache.set(state.currentChatId, chatSnap.data());
+    }
+
+    const chat = chatCache.get(state.currentChatId);
+    console.log("Chat participants:", chat?.participants);
+    
+    if (!chat || !chat.participants) {
+      console.log("ERROR: Chat data is invalid");
+      showToast("Chat data error");
+      return;
+    }
+
+    const receiverIds = chat.participants.filter(id => id !== currentUser.id);
+    console.log("Receiver IDs:", receiverIds);
+
+    const messageData = {
+      chatId: state.currentChatId,
+      text: text,
+      senderId: currentUser.id,
+      senderRole: currentUser.role,
+      receiverIds: receiverIds,
+      schoolId: currentUser.schoolName,
+      attachments: [],
+      readBy: [currentUser.id],
+      isDeleted: false,
+      createdAt: serverTimestamp(),
+      timestamp: new Date().toISOString() // Add this for easier debugging
+    };
+
+    console.log("Saving message data:", messageData);
+
+    // Save the message
+    const messagesRef = collection(db, "chats", state.currentChatId, "messages");
+    const messageRef = await addDoc(messagesRef, messageData);
+    
+    console.log("Message saved with ID:", messageRef.id);
+
+    // Update chat document with last message
+    await updateDoc(chatRef, {
+      lastMessage: text,
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    console.log("Chat document updated");
+
+    // Clear input
+    input.value = "";
+    autoResizeTextarea(input);
+    
+    console.log("=== sendMessage() COMPLETED SUCCESSFULLY ===");
+    showToast("Message sent!");
+    
+  } catch (error) {
+    console.error("=== sendMessage() ERROR ===");
+    console.error("Error details:", error);
+    console.error("Error message:", error.message);
+    console.error("Error code:", error.code);
+    console.error("Error stack:", error.stack);
+    
+    showToast(`Failed to send message: ${error.message}`);
+  }
+}
+
+// ==================== UI RENDERING FUNCTIONS ====================
 function renderConversations() {
   const container = document.getElementById('conversations');
   if (!container) return;
@@ -467,21 +619,69 @@ function renderConversations() {
   `).join('');
 }
 
-function getOtherUserIdFromChat() {
-  if (!state.currentChatId) return null;
-  const [id1, id2] = state.currentChatId.split("_");
-  return id1 === currentUser.id ? id2 : id1;
+function renderMessages() {
+  const container = document.getElementById('messagesContainer');
+  if (!container) {
+    console.error("messagesContainer not found!");
+    return;
+  }
+
+  console.log("Rendering", currentMessages.length, "messages");
+  
+  if (currentMessages.length === 0) {
+    container.innerHTML = `
+      <div class="no-messages">
+        <div class="no-messages-icon">💬</div>
+        <div class="no-messages-text">No messages yet. Start the conversation!</div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = currentMessages.map(msg => {
+    const isReceived = msg.type === 'received';
+    let avatarHtml = '';
+    
+    if (isReceived) {
+      const sender = conversations.find(c => c.id === msg.senderId);
+      const initials = sender ? sender.initials : '??';
+      
+      avatarHtml = `
+        <div class="message-avatar avatar gradient-1">
+          <div class="avatar-initials" style="font-size: 14px;">${initials}</div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="message ${msg.type}" data-message-id="${msg.id}" data-sender-id="${msg.senderId}">
+        ${avatarHtml}
+        <div class="message-content-wrapper">
+          <div class="message-bubble">
+            <div class="message-text">${msg.text}</div>
+          </div>
+          <div class="message-meta">
+            <span class="message-time">${msg.time}</span>
+            ${msg.type === 'sent' ? '<span class="message-status">✓✓</span>' : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  setTimeout(() => {
+    container.scrollTop = container.scrollHeight;
+  }, 100);
 }
 
+// ==================== UI INTERACTION FUNCTIONS ====================
 function selectConversation(userId) {
-  // Cleanup previous chat listener
   if (state.currentChatUnsubscribe) {
     state.currentChatUnsubscribe();
   }
 
   openOrCreateChat(String(userId));
   
-  // Update UI
   document.querySelectorAll('.conversation-item').forEach(item => {
     item.classList.remove('active');
   });
@@ -512,7 +712,6 @@ function updateChatHeader(userId) {
       ${conv.online ? '<div class="online-indicator"></div>' : ''}
     `;
   } else {
-    // Fetch from cache or Firestore
     fetchUserById(otherUserId).then(userData => {
       if (userData) {
         nameEl.textContent = userData.name;
@@ -524,6 +723,12 @@ function updateChatHeader(userId) {
   }
 }
 
+function getOtherUserIdFromChat() {
+  if (!state.currentChatId) return null;
+  const [id1, id2] = state.currentChatId.split("_");
+  return id1 === currentUser.id ? id2 : id1;
+}
+
 function searchConversations(query) {
   const searchTerm = query.toLowerCase();
   document.querySelectorAll('.conversation-item').forEach(item => {
@@ -533,60 +738,30 @@ function searchConversations(query) {
   });
 }
 
-// ==================== MESSAGE FUNCTIONS ====================
-
-async function sendMessage() {
-  const input = document.getElementById("messageInput");
-  const text = input.value.trim();
-  
-  if (!text || !state.currentChatId) return;
-
-  try {
-    const chatRef = doc(db, "chats", state.currentChatId);
-    const chatSnap = await getDoc(chatRef);
-    
-    if (!chatSnap.exists()) {
-      showToast("Chat not found");
-      return;
-    }
-
-    const chat = chatSnap.data();
-    const receiverIds = chat.participants.filter(id => id !== currentUser.id);
-
-    await Promise.all([
-      addDoc(collection(db, "chats", state.currentChatId, "messages"), {
-        chatId: state.currentChatId,
-        text,
-        senderId: currentUser.id,
-        senderRole: currentUser.role,
-        receiverIds,
-        schoolId: currentUser.schoolName,
-        attachments: [],
-        readBy: [currentUser.id],
-        isDeleted: false,
-        createdAt: serverTimestamp()
-      }),
-      updateDoc(chatRef, {
-        lastMessage: text,
-        lastMessageAt: serverTimestamp()
-      })
-    ]);
-
-    input.value = "";
-    autoResizeTextarea(input);
-  } catch (error) {
-    console.error("Error sending message:", error);
-    showToast("Failed to send message");
+// ==================== UTILITY FUNCTIONS ====================
+function handleInputKeydown(event) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
   }
 }
 
-// ==================== UTILITY FUNCTIONS ====================
+function autoResizeTextarea(textarea) {
+  if (!textarea) return;
+  textarea.style.height = 'auto';
+  textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+}
 
-function getCurrentTime() {
-  return new Date().toLocaleTimeString('en-US', { 
-    hour: 'numeric', 
-    minute: '2-digit' 
-  });
+function showToast(message, duration = 3000) {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+  
+  toast.textContent = message;
+  toast.classList.add('active');
+  
+  setTimeout(() => {
+    toast.classList.remove('active');
+  }, duration);
 }
 
 function formatFileSize(bytes) {
@@ -602,41 +777,306 @@ function formatFileSize(bytes) {
   return `${size.toFixed(1)} ${units[unitIndex]}`;
 }
 
-function showToast(message, duration = 3000) {
-  const toast = document.getElementById('toast');
-  if (!toast) return;
+// ==================== EMOJI FUNCTIONS ====================
+function toggleEmojiPicker() {
+  const picker = document.getElementById('emojiPicker');
+  if (picker) picker.classList.toggle('active');
+}
+
+function populateEmojiPicker(category = 'smileys') {
+  const grid = document.getElementById('emojiGrid');
+  if (!grid) return;
   
-  toast.textContent = message;
-  toast.classList.add('active');
+  const emojis = CONFIG.EMOJI_CATEGORIES[category] || CONFIG.EMOJI_CATEGORIES.smileys;
+  grid.innerHTML = emojis.map(emoji => 
+    `<div class="emoji-item" onclick="insertEmoji('${emoji}')">${emoji}</div>`
+  ).join('');
+}
+
+function insertEmoji(emoji) {
+  const input = document.getElementById('messageInput');
+  if (!input) return;
   
-  setTimeout(() => {
-    toast.classList.remove('active');
-  }, duration);
+  const cursorPos = input.selectionStart;
+  input.value = input.value.substring(0, cursorPos) + emoji + input.value.substring(cursorPos);
+  input.focus();
+  input.setSelectionRange(cursorPos + emoji.length, cursorPos + emoji.length);
+  autoResizeTextarea(input);
+}
+
+function selectEmojiCategory(category, event) {
+  document.querySelectorAll('.emoji-category').forEach(btn => btn.classList.remove('active'));
+  
+  if (event?.currentTarget) {
+    event.currentTarget.classList.add('active');
+  }
+  
+  populateEmojiPicker(category);
+}
+
+function filterEmojis(query) {
+  const grid = document.getElementById('emojiGrid');
+  if (!grid) return;
+  
+  if (!query) {
+    populateEmojiPicker('smileys');
+    return;
+  }
+  
+  grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: var(--text-secondary);">Search functionality would be implemented here</div>';
+}
+
+// ==================== MEDIA & VOICE FUNCTIONS ====================
+function handleFileSelect(event) {
+  showToast('File upload functionality would be implemented here');
+  event.target.value = '';
+}
+
+function startVoiceRecording() {
+  state.isRecording = true;
+  state.recordingStartTime = Date.now();
+  
+  const normalInput = document.getElementById('normalInput');
+  const recordingUI = document.getElementById('recordingUI');
+  
+  if (normalInput) normalInput.classList.add('hidden');
+  if (recordingUI) recordingUI.classList.remove('hidden');
+  
+  updateRecordingTime();
+  state.recordingInterval = setInterval(updateRecordingTime, 1000);
+  
+  showToast('Recording... Tap send when done');
+}
+
+function updateRecordingTime() {
+  if (!state.isRecording) return;
+  
+  const elapsed = Math.floor((Date.now() - state.recordingStartTime) / 1000);
+  const minutes = Math.floor(elapsed / 60);
+  const seconds = elapsed % 60;
+  const recordingTime = document.getElementById('recordingTime');
+  
+  if (recordingTime) {
+    recordingTime.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  }
+}
+
+function cancelRecording() {
+  state.isRecording = false;
+  clearInterval(state.recordingInterval);
+  
+  const normalInput = document.getElementById('normalInput');
+  const recordingUI = document.getElementById('recordingUI');
+  
+  if (normalInput) normalInput.classList.remove('hidden');
+  if (recordingUI) recordingUI.classList.add('hidden');
+}
+
+function sendVoiceMessage() {
+  const duration = Math.floor((Date.now() - state.recordingStartTime) / 1000);
+  showToast(`Voice message recorded (${duration}s)`);
+  cancelRecording();
+}
+
+// ==================== CONTEXT MENU FUNCTIONS ====================
+function showContextMenu(event, messageId) {
+  event.preventDefault();
+  state.selectedMessageId = messageId;
+  
+  const menu = document.getElementById('contextMenu');
+  if (!menu) return;
+  
+  menu.classList.add('active');
+  const x = Math.min(event.pageX, window.innerWidth - 200);
+  const y = Math.min(event.pageY, window.innerHeight - 300);
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+}
+
+function hideContextMenu() {
+  const menu = document.getElementById('contextMenu');
+  if (menu) menu.classList.remove('active');
+}
+
+function replyToMessage() {
+  const message = currentMessages.find(m => m.id === state.selectedMessageId);
+  if (message?.text) {
+    state.replyingTo = {
+      author: message.type === 'received' ? 'Other User' : 'You',
+      text: message.text
+    };
+    
+    const preview = document.getElementById('replyPreview');
+    if (preview) {
+      preview.classList.remove('hidden');
+      document.getElementById('replyAuthor').textContent = state.replyingTo.author;
+      document.getElementById('replyText').textContent = state.replyingTo.text;
+      document.getElementById('messageInput').focus();
+    }
+  }
+  hideContextMenu();
+}
+
+function closeReply() {
+  state.replyingTo = null;
+  const preview = document.getElementById('replyPreview');
+  if (preview) preview.classList.add('hidden');
+}
+
+function copyMessage() {
+  const message = currentMessages.find(m => m.id === state.selectedMessageId);
+  if (message?.text) {
+    navigator.clipboard.writeText(message.text).then(() => {
+      showToast('Message copied to clipboard');
+    });
+  }
+  hideContextMenu();
+}
+
+function forwardMessage() { showToast('Forward message functionality'); }
+function reactToMessage() { showToast('React to message functionality'); hideContextMenu(); }
+function starMessage() { showToast('Message starred'); hideContextMenu(); }
+
+function deleteMessage() {
+  if (confirm('Are you sure you want to delete this message?')) {
+    showToast('Message deleted');
+  }
+  hideContextMenu();
+}
+
+// ==================== PROFILE & MODAL FUNCTIONS ====================
+function toggleProfileModal() {
+  const modal = document.getElementById('profileModal');
+  if (!modal) return;
+  
+  modal.classList.toggle('active');
+  if (modal.classList.contains('active')) {
+    updateProfileModal();
+  }
+}
+
+function updateProfileModal() {
+  if (!currentUser) return;
+  
+  const elements = {
+    profileName: document.getElementById('profileName'),
+    profileInitials: document.getElementById('profileInitials'),
+    profileEmail: document.getElementById('profileEmail'),
+    profileRole: document.getElementById('profileRole'),
+    profileRoleDetail: document.getElementById('profileRoleDetail'),
+    profileSchool: document.getElementById('profileSchool'),
+    profileClassSection: document.getElementById('profileClassSection'),
+    profileClass: document.getElementById('profileClass')
+  };
+
+  if (elements.profileName) elements.profileName.textContent = currentUser.name || 'User';
+  
+  const initials = currentUser.name ? 
+    currentUser.name.split(' ').map(n => n[0]).join('').toUpperCase() : 'US';
+  if (elements.profileInitials) elements.profileInitials.textContent = initials;
+  
+  if (elements.profileEmail) elements.profileEmail.textContent = currentUser.email || 'Not available';
+  
+  if (elements.profileRole) elements.profileRole.textContent = currentUser.role || 'User';
+  if (elements.profileRoleDetail) elements.profileRoleDetail.textContent = currentUser.role || 'User';
+  
+  if (elements.profileSchool) elements.profileSchool.textContent = currentUser.schoolName || 'Not specified';
+  
+  if (elements.profileClassSection && elements.profileClass) {
+    if (currentUser.className?.length > 0) {
+      elements.profileClassSection.style.display = 'block';
+      elements.profileClass.textContent = Array.isArray(currentUser.className) ? 
+        currentUser.className.join(', ') : currentUser.className;
+    } else {
+      elements.profileClassSection.style.display = 'none';
+    }
+  }
+}
+
+function openSettings() {
+  const modal = document.getElementById('settingsModal');
+  if (modal) modal.classList.add('active');
+}
+
+function closeSettings() {
+  const modal = document.getElementById('settingsModal');
+  if (modal) modal.classList.remove('active');
+}
+
+function closeModalOnOverlay(event, modalId) {
+  if (event.target.id === modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) modal.classList.remove('active');
+  }
+}
+
+function previewImage(src) {
+  const previewImage = document.getElementById('previewImage');
+  const modal = document.getElementById('imagePreviewModal');
+  
+  if (previewImage && modal) {
+    previewImage.src = src;
+    modal.classList.add('active');
+  }
+}
+
+function closeImagePreview() {
+  const modal = document.getElementById('imagePreviewModal');
+  if (modal) modal.classList.remove('active');
+}
+
+function toggleSetting(setting) {
+  if (state.settings[setting] !== undefined) {
+    state.settings[setting] = !state.settings[setting];
+    showToast(`${setting} ${state.settings[setting] ? 'enabled' : 'disabled'}`);
+  }
+}
+
+// ==================== MISCELLANEOUS UI FUNCTIONS ====================
+function filterChats(filter) {
+  state.currentFilter = filter;
+  
+  document.querySelectorAll('.chat-tab').forEach(tab => {
+    tab.classList.remove('active');
+  });
+  
+  if (event?.currentTarget) {
+    event.currentTarget.classList.add('active');
+  }
+  
+  renderConversations();
+}
+
+function startNewChat() { showToast('New chat functionality would open a contact selector'); }
+function searchInChat() { showToast('Search in chat functionality'); }
+function makeVoiceCall() { showToast('Voice call functionality'); }
+function makeVideoCall() { showToast('Video call functionality'); }
+function openChatMenu() { showToast('Chat menu functionality'); }
+
+function closeMobileChat() {
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar) sidebar.classList.add('mobile-open');
 }
 
 // ==================== EVENT LISTENERS ====================
-
 function setupEventListeners() {
-  // Emoji picker click outside
   document.addEventListener('click', (event) => {
     const picker = document.getElementById('emojiPicker');
     const emojiBtn = event.target.closest('[onclick*="toggleEmojiPicker"]');
     
-    if (picker && picker.classList.contains('active') && 
+    if (picker?.classList.contains('active') && 
         !picker.contains(event.target) && !emojiBtn) {
       picker.classList.remove('active');
     }
   });
 
-  // Context menu click outside
   document.addEventListener('click', (event) => {
     const menu = document.getElementById('contextMenu');
-    if (menu && menu.classList.contains('active') && !menu.contains(event.target)) {
+    if (menu?.classList.contains('active') && !menu.contains(event.target)) {
       hideContextMenu();
     }
   });
 
-  // Responsive layout
   let resizeTimeout;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimeout);
@@ -648,7 +1088,6 @@ function setupEventListeners() {
     }, 250);
   });
 
-  // Touch events for mobile
   setupTouchEvents();
 }
 
@@ -678,38 +1117,61 @@ function setupTouchEvents() {
 }
 
 // ==================== INITIALIZATION ====================
-
 function init() {
-  // Check if user is logged in
+  console.log("Initializing chat app...");
+  
+  // Check if user is authenticated
+  if (!auth.currentUser) {
+    console.log("No authenticated user, redirecting to login...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("User authenticated:", auth.currentUser.email);
+  
+  // Set initial user name if available
   const userName = localStorage.getItem('userName');
   const currentChatName = document.getElementById('currentChatName');
   
-  if (userName && currentChatName) {
+  if (userName && currentChatName && currentChatName.textContent === 'Loading...') {
     currentChatName.textContent = userName;
-  } else if (!auth.currentUser) {
-    window.location.href = "login.html";
-    return;
   }
 
   renderConversations();
   renderMessages();
   populateEmojiPicker('smileys');
   setupEventListeners();
+  
+  console.log("Chat app initialized");
 }
 
-// ==================== WINDOW EXPORTS ====================
-
-// Only expose necessary functions to global scope
+// ==================== EXPORT FUNCTIONS ====================
 const exposedFunctions = {
-  handleInputKeydown,
-  autoResizeTextarea,
-  searchConversations,
-  selectConversation,
-  sendMessage,
-  toggleEmojiPicker,
-  filterChats,
-  startNewChat,
-  // Add other functions that need to be called from HTML
+  // Input and message functions
+  handleInputKeydown, autoResizeTextarea, searchConversations, selectConversation, sendMessage,
+  
+  // Emoji functions
+  toggleEmojiPicker, populateEmojiPicker, selectEmojiCategory, filterEmojis, insertEmoji,
+  
+  // Chat filter functions
+  filterChats, startNewChat,
+  
+  // File and voice functions
+  handleFileSelect, startVoiceRecording, cancelRecording, sendVoiceMessage,
+  
+  // Context menu functions
+  showContextMenu, hideContextMenu, replyToMessage, closeReply, forwardMessage,
+  copyMessage, reactToMessage, starMessage, deleteMessage,
+  
+  // Modal functions
+  toggleProfileModal, openSettings, closeSettings, closeModalOnOverlay,
+  previewImage, closeImagePreview,
+  
+  // Settings functions
+  toggleSetting,
+  
+  // Other UI functions
+  searchInChat, makeVoiceCall, makeVideoCall, openChatMenu, closeMobileChat
 };
 
 Object.assign(window, exposedFunctions);
@@ -720,6 +1182,3 @@ if (document.readyState === 'loading') {
 } else {
   init();
 }
-
-// Note: I've removed the loadUserChats function reference since it wasn't defined in your original code
-// You'll need to implement it or remove the call from auth.onAuthStateChanged
