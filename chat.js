@@ -64,21 +64,12 @@ auth.onAuthStateChanged(async (user) => {
   console.log("Auth state changed. User:", user ? user.email : "No user");
   
   if (!user) {
-    console.log("No authenticated user");
-    
-    // Check if we have localStorage data
-    const userName = localStorage.getItem('userName');
-    if (userName) {
-      console.log("Has localStorage data but no auth. Prompting re-login...");
-      showToast("Session expired. Please login again.");
+        console.log("No authenticated user - redirecting to login");
+        
+        // Redirect immediately to login page
+        window.location.href = "login.html";
+        return;
     }
-    
-    // Redirect to login after a delay
-    setTimeout(() => {
-      window.location.href = "login.html";
-    }, 1000);
-    return;
-  }
 
   try {
     console.log("Fetching user data from Firestore for:", user.email);
@@ -123,14 +114,19 @@ auth.onAuthStateChanged(async (user) => {
 });
 
 async function logout() {
-  try {
-    await auth.signOut();
-    localStorage.clear();
-    window.location.href = "login.html";
-  } catch (error) {
-    console.error("Logout error:", error);
-    showToast("Error during logout");
-  }
+    try {
+        await auth.signOut();
+        localStorage.clear();
+        showToast("Logged out successfully");
+        
+        // Redirect to login page after a short delay
+        setTimeout(() => {
+            window.location.href = "login.html";
+        }, 1000);
+    } catch (error) {
+        console.error("Logout error:", error);
+        showToast("Error during logout");
+    }
 }
 
 // ==================== CORE DATA FUNCTIONS ====================

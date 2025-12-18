@@ -1615,6 +1615,41 @@
             margin-right: 8px;
         }
 
+        /* Add these styles to your chat.css file */
+        .btn-logout {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-logout:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-logout:active {
+            transform: translateY(0);
+        }
+
+        /* Logout button in sidebar */
+        .header-actions .icon-btn[onclick*="logout"] {
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .header-actions .icon-btn[onclick*="logout"]:hover {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
         /* Loading State */
         .loading-dots {
             display: flex;
