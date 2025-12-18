@@ -2057,3 +2057,114 @@
         color: #ffe8d6; /* soft cream/orange tint */
         font-size: 13px;
         }
+
+        /* Attachment Styles */
+        .message-attachments {
+        margin-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        }
+
+        .attachment-item {
+        display: flex;
+        align-items: center;
+        padding: 12px;
+        background: var(--bg-secondary);
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        transition: all 0.2s;
+        }
+
+        .attachment-item:hover {
+        background: var(--bg-tertiary);
+        transform: translateY(-1px);
+        }
+
+        .attachment-icon {
+        font-size: 24px;
+        margin-right: 12px;
+        }
+
+        .attachment-info {
+        flex: 1;
+        min-width: 0;
+        }
+
+        .attachment-name {
+        font-weight: 500;
+        color: var(--text-primary);
+        margin-bottom: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        }
+
+        .attachment-name a {
+        color: inherit;
+        text-decoration: none;
+        }
+
+        .attachment-name a:hover {
+        text-decoration: underline;
+        }
+
+        .attachment-size {
+        font-size: 12px;
+        color: var(--text-secondary);
+        }
+
+        .attachment-download {
+        margin-left: 12px;
+        padding: 8px;
+        background: var(--primary-color);
+        color: white;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: all 0.2s;
+        }
+
+        .attachment-download:hover {
+        background: var(--primary-dark);
+        transform: scale(1.1);
+        }
+
+        .image-attachment {
+        padding: 0;
+        overflow: hidden;
+        max-width: 300px;
+        }
+
+        .attachment-preview {
+        width: 100%;
+        max-height: 200px;
+        object-fit: cover;
+        cursor: pointer;
+        transition: transform 0.3s;
+        }
+
+        .attachment-preview:hover {
+        transform: scale(1.02);
+        }
+
+        .image-attachment .attachment-info {
+        padding: 12px;
+        }
+
+        /* Preview Modal Enhancements */
+        .preview-actions {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        margin-top: 20px;
+        }
+
+        /* File Input Improvements */
+        #fileInput {
+        display: none;
+        }
+
+        .input-actions-left {
+        display: flex;
+        gap: 8px;
+        }

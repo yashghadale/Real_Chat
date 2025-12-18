@@ -4,6 +4,8 @@ import {
   addDoc, setDoc, updateDoc, onSnapshot, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
+import { uploadFile } from "./storage-service.js";
+
 // ==================== CONSTANTS & CONFIGURATION ====================
 const CONFIG = {
   DEFAULT_FILTER: 'all',
@@ -132,6 +134,9 @@ async function logout() {
 // ==================== CORE DATA FUNCTIONS ====================
 async function loadVisibleUsers() {
   try {
+    console.log("Current user role:", currentUser.role);
+    console.log("Current user school:", currentUser.schoolName);
+    
     let userQueries = [];
 
     switch (currentUser.role) {
@@ -148,12 +153,20 @@ async function loadVisibleUsers() {
         userQueries = await getParentQueries();
         break;
       default:
+        console.warn("Unknown role:", currentUser.role);
         conversations = [];
         renderConversations();
         return;
     }
-
+    
     const allSnaps = await Promise.all(userQueries.map(q => getDocs(q)));
+    
+    // Debug each snapshot
+    allSnaps.forEach((snap, index) => {
+      snap.docs.forEach(doc => {
+      });
+    });
+    
     conversations = processMultipleSnapshots(allSnaps);
     conversations.sort((a, b) => a.name.localeCompare(b.name));
     
@@ -873,7 +886,7 @@ function loadMessages(chatId) {
     console.log("Messages snapshot received, doc count:", snap.docs.length);
     
     // Group messages by date
-    const messagesByDate = new Map(); // Date string -> array of messages
+    const messagesByDate = new Map();
     currentMessages = [];
     
     snap.docs.forEach(doc => {
@@ -896,8 +909,8 @@ function loadMessages(chatId) {
         }
       }
       
-      // Format date for grouping (YYYY-MM-DD format)
-      const dateKey = messageDate.toDateString(); // e.g., "Mon Dec 18 2023"
+      // Format date for grouping
+      const dateKey = messageDate.toDateString();
       const formattedDate = formatMessageDate(messageDate);
       
       const messageObj = {
@@ -909,7 +922,8 @@ function loadMessages(chatId) {
         dateKey: dateKey,
         formattedDate: formattedDate,
         senderId: m.senderId,
-        rawDate: messageDate
+        rawDate: messageDate,
+        attachments: m.attachments || [] // ADD THIS LINE
       };
       
       // Group by date
@@ -939,7 +953,7 @@ function loadMessages(chatId) {
       currentMessages.push(...messagesByDate.get(dateKey));
     });
     
-    console.log("All messages loaded with date separators:", currentMessages.length);
+    console.log("All messages loaded with attachments:", currentMessages.length);
     renderMessages();
     
   }, (error) => {
@@ -1005,6 +1019,11 @@ async function sendMessage() {
   
   const input = document.getElementById("messageInput");
   const text = input.value.trim();
+
+    if (selectedFiles.length > 0) {
+      await sendFilesAsMessage(selectedFiles);
+      return;
+    }
   
   console.log("Text to send:", text);
   console.log("Current chat ID:", state.currentChatId);
@@ -1118,7 +1137,8 @@ async function sendMessage() {
       readBy: [currentUser.id],
       isDeleted: false,
       createdAt: serverTimestamp(),
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      messageType: text ? 'text' : 'attachment'
     };
 
     console.log("Saving message data:", messageData);
@@ -1206,6 +1226,163 @@ async function verifyChatExists(chatId) {
     return false;
   }
 }
+
+// ==================== ATTACHMENT HANDLING ====================
+let selectedFiles = [];
+
+async function handleFileSelect(event) {
+  const files = Array.from(event.target.files);
+  if (files.length === 0) return;
+
+  // Store files for sending
+  selectedFiles = files;
+  
+  // Show preview or send immediately
+  if (files.length === 1 && files[0].type.startsWith('image/')) {
+    previewImageFile(files[0]);
+  } else {
+    await sendFilesAsMessage(files);
+  }
+  
+  // Clear the input
+  event.target.value = '';
+}
+
+window.handleFileSelect = handleFileSelect;
+window.sendFilesAsMessage = sendFilesAsMessage;
+
+async function previewImageFile(file) {
+  // Create preview modal for images
+  const reader = new FileReader();
+  
+  reader.onload = function(e) {
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay image-preview active';
+    modal.innerHTML = `
+      <div class="modal" style="max-width: 600px; background: transparent; box-shadow: none;">
+        <button class="modal-close" id="previewCloseBtn">×</button>
+        <div class="image-preview-content">
+          <img src="${e.target.result}" alt="Preview" style="max-width: 100%; max-height: 80vh;">
+        </div>
+        <div class="preview-actions" style="margin-top: 20px; text-align: center;">
+          <button class="btn-secondary" id="previewCancelBtn">Cancel</button>
+          <button class="btn-primary" id="previewSendBtn">Send</button>
+        </div>
+      </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    // Add event listeners
+    document.getElementById('previewCloseBtn').onclick = function() {
+      modal.remove();
+    };
+    
+    document.getElementById('previewCancelBtn').onclick = function() {
+      modal.remove();
+    };
+    
+    document.getElementById('previewSendBtn').onclick = async function() {
+      await sendFilesAsMessage(selectedFiles);
+      modal.remove();
+    };
+  };
+  
+  reader.readAsDataURL(file);
+}
+
+async function sendFilesAsMessage(files) {
+  if (!state.currentChatId) {
+    showToast("Please select a conversation first");
+    return;
+  }
+
+  if (!files || files.length === 0) {
+    showToast("No files selected");
+    return;
+  }
+
+  // Show loading state
+  const sendBtn = document.querySelector('.send-btn');
+  const originalText = sendBtn?.textContent;
+  if (sendBtn) {
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span>⏳</span>';
+  }
+
+  try {
+    const attachments = [];
+    
+    // Upload each file
+    for (const file of files) {
+      showToast(`Uploading ${file.name}...`);
+      
+      // Upload to Firebase Storage
+      const attachmentData = await uploadFile(file, state.currentChatId);
+      attachments.push(attachmentData);
+    }
+
+    // Create message with attachments
+    const messageData = {
+      chatId: state.currentChatId,
+      text: "", // Empty text for attachment-only messages
+      senderId: currentUser.id,
+      senderRole: currentUser.role,
+      receiverIds: [],
+      schoolId: currentUser.schoolName,
+      attachments: attachments,
+      readBy: [currentUser.id],
+      isDeleted: false,
+      createdAt: serverTimestamp(),
+      timestamp: new Date().toISOString(),
+      messageType: 'attachment'
+    };
+
+    // Update receiverIds based on chat type
+    const chat = chatCache.get(state.currentChatId);
+    if (chat && chat.participants) {
+      messageData.receiverIds = chat.participants.filter(id => id !== currentUser.id);
+    }
+
+    // Save message to Firestore
+    const messagesRef = collection(db, "chats", state.currentChatId, "messages");
+    await addDoc(messagesRef, messageData);
+
+    // Update chat document with last message info
+    const chatRef = doc(db, "chats", state.currentChatId);
+    const lastMessageText = attachments.length === 1 
+      ? `📎 ${attachments[0].fileName}`
+      : `📎 ${attachments.length} files`;
+    
+    await updateDoc(chatRef, {
+      lastMessage: lastMessageText,
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    // Update UI
+    updateConversationLastMessage(state.currentChatId, lastMessageText);
+    
+    showToast(files.length === 1 ? "File sent!" : `${files.length} files sent!`);
+
+  } catch (error) {
+    console.error("Error sending files:", error);
+    showToast(`Failed to send files: ${error.message}`);
+  } finally {
+    // Reset button
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<span>➤</span>';
+    }
+    
+    // Clear selected files
+    selectedFiles = [];
+  }
+}
+
+window.sendFilesAsMessage = sendFilesAsMessage;
+// Update the existing handleFileSelect function reference
+window.handleFileSelect = handleFileSelect;
 
 // ==================== UI RENDERING FUNCTIONS ====================
 function renderConversations() {
@@ -1338,16 +1515,68 @@ function renderMessages() {
       hour12: true
     }) : msg.time;
 
+    const hasAttachments = msg.attachments && Array.isArray(msg.attachments) && msg.attachments.length > 0;
+  
     return `
-      <div class="message ${msg.type}" data-message-id="${msg.id}" data-sender-id="${msg.senderId}" data-timestamp="${msg.rawDate?.toISOString() || ''}">
+      <div class="message ${msg.type}" data-message-id="${msg.id}">
         ${avatarHtml}
         <div class="message-content-wrapper">
           ${senderNameHtml}
           <div class="message-bubble">
-            <div class="message-text">${msg.text}</div>
+            ${msg.text ? `<div class="message-text">${msg.text}</div>` : ''}
+            
+            ${hasAttachments ? `
+              <div class="message-attachments">
+                ${msg.attachments.map(attachment => {
+                  // Make sure attachment has required properties
+                  const fileType = attachment.fileType || 'application/octet-stream';
+                  const fileName = attachment.fileName || 'file';
+                  const fileSize = attachment.fileSize || 0;
+                  const downloadURL = attachment.downloadURL || '#';
+                  
+                  const fileIcon = getFileIcon(fileType);
+                  const formattedSize = formatFileSize(fileSize);
+                  
+                  if (fileType.startsWith('image/')) {
+                    return `
+                      <div class="attachment-item image-attachment">
+                        <img src="${downloadURL}" 
+                            alt="${fileName}"
+                            onclick="previewAttachment('${downloadURL}')"
+                            class="attachment-preview">
+                        <div class="attachment-info">
+                          <div class="attachment-name">${fileName}</div>
+                          <div class="attachment-size">${formattedSize}</div>
+                        </div>
+                      </div>
+                    `;
+                  } else {
+                    return `
+                      <div class="attachment-item file-attachment">
+                        <div class="attachment-icon">${fileIcon}</div>
+                        <div class="attachment-info">
+                          <div class="attachment-name">
+                            <a href="${downloadURL}" target="_blank" onclick="event.stopPropagation();">
+                              ${fileName}
+                            </a>
+                          </div>
+                          <div class="attachment-size">${formattedSize}</div>
+                        </div>
+                        <a href="${downloadURL}" 
+                          download="${fileName}"
+                          class="attachment-download"
+                          onclick="event.stopPropagation();">
+                          ⬇️
+                        </a>
+                      </div>
+                    `;
+                  }
+                }).join('')}
+              </div>
+            ` : ''}
           </div>
           <div class="message-meta">
-            <span class="message-time" title="${fullDateTime}">${msg.time}</span>
+            <span class="message-time">${msg.time}</span>
             ${msg.type === 'sent' ? '<span class="message-status">✓✓</span>' : ''}
           </div>
         </div>
@@ -1358,6 +1587,38 @@ function renderMessages() {
   setTimeout(() => {
     container.scrollTop = container.scrollHeight;
   }, 100);
+}
+
+// Helper functions for attachments
+function previewAttachment(url) {
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay image-preview active';
+  modal.innerHTML = `
+    <button class="modal-close" onclick="this.parentElement.remove()">×</button>
+    <div class="image-preview-content">
+      <img src="${url}" alt="Preview" style="max-width: 100%; max-height: 90vh;">
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+function getFileIcon(fileType) {
+  if (fileType.startsWith('image/')) return '🖼️';
+  if (fileType.startsWith('video/')) return '🎥';
+  if (fileType.startsWith('audio/')) return '🎵';
+  if (fileType.includes('pdf')) return '📄';
+  if (fileType.includes('word') || fileType.includes('document')) return '📝';
+  if (fileType.includes('excel') || fileType.includes('spreadsheet')) return '📊';
+  if (fileType.includes('zip') || fileType.includes('compressed')) return '📦';
+  return '📎';
+}
+
+function formatFileSize(bytes) {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
 
@@ -1503,18 +1764,6 @@ function showToast(message, duration = 3000) {
   }, duration);
 }
 
-function formatFileSize(bytes) {
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let size = bytes;
-  let unitIndex = 0;
-  
-  while (size >= 1024 && unitIndex < units.length - 1) {
-    size /= 1024;
-    unitIndex++;
-  }
-  
-  return `${size.toFixed(1)} ${units[unitIndex]}`;
-}
 
 // ==================== EMOJI FUNCTIONS ====================
 function toggleEmojiPicker() {
@@ -1566,10 +1815,6 @@ function filterEmojis(query) {
 }
 
 // ==================== MEDIA & VOICE FUNCTIONS ====================
-function handleFileSelect(event) {
-  showToast('File upload functionality would be implemented here');
-  event.target.value = '';
-}
 
 function startVoiceRecording() {
   state.isRecording = true;
@@ -1897,12 +2142,15 @@ const exposedFunctions = {
   // Chat filter functions
   filterChats, startNewChat,
 
+  // Attachment functions
+  handleFileSelect, previewAttachment, sendFilesAsMessage,
+
   // Group functions
   openGroupCreateModal, createGroupFromModal, closeGroupCreateModal, 
   toggleParticipantSelection, searchGroupParticipants,
   
   // File and voice functions
-  handleFileSelect, startVoiceRecording, cancelRecording, sendVoiceMessage,
+  startVoiceRecording, cancelRecording, sendVoiceMessage, 
   
   // Context menu functions
   showContextMenu, hideContextMenu, replyToMessage, closeReply, forwardMessage,
