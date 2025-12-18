@@ -61,17 +61,38 @@ const state = {
 
 // ==================== INITIALIZATION ====================
 auth.onAuthStateChanged(async (user) => {
+  console.log("Auth state changed. User:", user ? user.email : "No user");
+  
   if (!user) {
-    window.location.href = "login.html";
+    console.log("No authenticated user");
+    
+    // Check if we have localStorage data
+    const userName = localStorage.getItem('userName');
+    if (userName) {
+      console.log("Has localStorage data but no auth. Prompting re-login...");
+      showToast("Session expired. Please login again.");
+    }
+    
+    // Redirect to login after a delay
+    setTimeout(() => {
+      window.location.href = "login.html";
+    }, 1000);
     return;
   }
 
   try {
+    console.log("Fetching user data from Firestore for:", user.email);
     const q = query(collection(db, "users"), where("email", "==", user.email));
     const snap = await getDocs(q);
 
     if (snap.empty) {
-      alert("User not found in Firestore users collection");
+      console.error("User not found in Firestore users collection");
+      showToast("User data not found. Please contact administrator.");
+      
+      // Sign out and redirect
+      await auth.signOut();
+      localStorage.clear();
+      window.location.href = "login.html";
       return;
     }
 
@@ -79,6 +100,19 @@ auth.onAuthStateChanged(async (user) => {
     currentUser = docSnap.data();
     currentUserDocId = docSnap.id;
     userCache.set(currentUser.id, currentUser);
+    
+    console.log("Current user loaded:", currentUser);
+
+    // Update UI with user data
+    const currentChatName = document.getElementById('currentChatName');
+    if (currentChatName && currentUser.name) {
+      currentChatName.textContent = currentUser.name;
+    }
+    
+    const profileName = document.getElementById('profileName');
+    if (profileName && currentUser.name) {
+      profileName.textContent = currentUser.name;
+    }
 
     await loadVisibleUsers();
   } catch (error) {
@@ -86,6 +120,17 @@ auth.onAuthStateChanged(async (user) => {
     showToast("Error loading user data");
   }
 });
+
+async function logout() {
+  try {
+    await auth.signOut();
+    localStorage.clear();
+    window.location.href = "login.html";
+  } catch (error) {
+    console.error("Logout error:", error);
+    showToast("Error during logout");
+  }
+}
 
 // ==================== CORE DATA FUNCTIONS ====================
 async function loadVisibleUsers() {
@@ -1120,29 +1165,29 @@ function setupTouchEvents() {
 function init() {
   console.log("Initializing chat app...");
   
-  // Check if user is authenticated
-  if (!auth.currentUser) {
-    console.log("No authenticated user, redirecting to login...");
-    window.location.href = "login.html";
-    return;
+  // Show loading state immediately
+  const currentChatName = document.getElementById('currentChatName');
+  if (currentChatName) {
+    currentChatName.textContent = "Loading...";
   }
   
-  console.log("User authenticated:", auth.currentUser.email);
+  // Don't redirect immediately - wait for auth state
+  // The auth.onAuthStateChanged listener will handle redirects
   
-  // Set initial user name if available
+  // Set user name from localStorage if available
   const userName = localStorage.getItem('userName');
-  const currentChatName = document.getElementById('currentChatName');
-  
-  if (userName && currentChatName && currentChatName.textContent === 'Loading...') {
+  if (userName && currentChatName) {
+    console.log("Setting user name from localStorage:", userName);
     currentChatName.textContent = userName;
   }
-
+  
+  // Initialize UI components (they'll show empty/loading states)
   renderConversations();
   renderMessages();
   populateEmojiPicker('smileys');
   setupEventListeners();
   
-  console.log("Chat app initialized");
+  console.log("Chat app UI initialized (waiting for auth...)");
 }
 
 // ==================== EXPORT FUNCTIONS ====================
@@ -1168,7 +1213,7 @@ const exposedFunctions = {
   previewImage, closeImagePreview,
   
   // Settings functions
-  toggleSetting,
+  toggleSetting, logout,
   
   // Other UI functions
   searchInChat, makeVoiceCall, makeVideoCall, openChatMenu, closeMobileChat

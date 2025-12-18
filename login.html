@@ -169,16 +169,47 @@
       }
     });
 
-    // Simple check - just log if user is already logged in
-    window.addEventListener('DOMContentLoaded', function() {
+    // Replace the DOMContentLoaded listener in login.html with this:
+
+    // Check auth state on page load
+    window.addEventListener('DOMContentLoaded', async function() {
       const userName = localStorage.getItem('userName');
       console.log("🔍 Retrieved userName from localStorage:", userName);
       
-      // If user is already logged in and on login page, redirect to chat
-      if (userName && window.location.pathname.includes('login.html')) {
-        console.log("✅ User already logged in, redirecting to chat...");
-        window.location.href = "chat.html";
-      }
+      // Check Firebase auth state, not just localStorage
+      auth.onAuthStateChanged(async (user) => {
+        console.log("Firebase auth state changed. User:", user ? user.email : "No user");
+        
+        if (user && window.location.pathname.includes('login.html')) {
+          console.log("✅ User is authenticated, redirecting to chat...");
+          
+          // Also make sure we have user data in Firestore
+          try {
+            const usersRef = collection(db, "users");
+            const q = query(usersRef, where("email", "==", user.email));
+            const querySnapshot = await getDocs(q);
+            
+            if (!querySnapshot.empty) {
+              // User exists in Firestore, redirect to chat
+              setTimeout(() => {
+                window.location.href = "chat.html";
+              }, 500);
+            } else {
+              console.log("⚠️ User authenticated but not in Firestore. Staying on login page.");
+              // Clear localStorage since Firestore data is missing
+              localStorage.clear();
+            }
+          } catch (error) {
+            console.error("Error checking Firestore:", error);
+          }
+        } else if (!user) {
+          console.log("ℹ️ No authenticated user, staying on login page");
+          // Ensure localStorage is clear if no auth
+          if (!userName) {
+            localStorage.clear();
+          }
+        }
+      });
     });
   </script>
 
