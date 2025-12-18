@@ -451,14 +451,22 @@ function loadMessages(chatId) {
   state.currentChatUnsubscribe = onSnapshot(q, (snap) => {
     console.log("Messages snapshot received, doc count:", snap.docs.length);
     
-    currentMessages = snap.docs.map(doc => {
+    // Group messages by date
+    const messagesByDate = new Map(); // Date string -> array of messages
+    currentMessages = [];
+    
+    snap.docs.forEach(doc => {
       const m = doc.data();
       const messageType = m.senderId === currentUser.id ? "sent" : "received";
       
+      // Get message date and time
+      let messageDate = new Date();
       let timeStr = "Just now";
+      
       if (m.createdAt?.toDate) {
         try {
-          timeStr = m.createdAt.toDate().toLocaleTimeString([], {
+          messageDate = m.createdAt.toDate();
+          timeStr = messageDate.toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit"
           });
@@ -467,21 +475,106 @@ function loadMessages(chatId) {
         }
       }
       
-      return {
+      // Format date for grouping (YYYY-MM-DD format)
+      const dateKey = messageDate.toDateString(); // e.g., "Mon Dec 18 2023"
+      const formattedDate = formatMessageDate(messageDate);
+      
+      const messageObj = {
         id: doc.id,
         type: messageType,
         text: m.text || "",
         time: timeStr,
-        senderId: m.senderId
+        timestamp: messageDate,
+        dateKey: dateKey,
+        formattedDate: formattedDate,
+        senderId: m.senderId,
+        rawDate: messageDate
       };
+      
+      // Group by date
+      if (!messagesByDate.has(dateKey)) {
+        messagesByDate.set(dateKey, []);
+      }
+      messagesByDate.get(dateKey).push(messageObj);
     });
     
-    console.log("All messages loaded:", currentMessages.length);
+    // Flatten messages with date separators
+    currentMessages = [];
+    const sortedDates = Array.from(messagesByDate.keys()).sort((a, b) => {
+      return new Date(a) - new Date(b);
+    });
+    
+    sortedDates.forEach(dateKey => {
+      // Add date separator
+      const firstMessage = messagesByDate.get(dateKey)[0];
+      currentMessages.push({
+        id: `date-${dateKey}`,
+        type: 'date-separator',
+        date: firstMessage.formattedDate,
+        dateKey: dateKey
+      });
+      
+      // Add messages for this date
+      currentMessages.push(...messagesByDate.get(dateKey));
+    });
+    
+    console.log("All messages loaded with date separators:", currentMessages.length);
     renderMessages();
     
   }, (error) => {
     console.error("Error in messages listener:", error);
     showToast("Error loading messages");
+  });
+}
+
+// ==================== DATE FORMATTING FUNCTIONS ====================
+function formatMessageDate(date) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const messageDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  
+  if (messageDate.getTime() === today.getTime()) {
+    return "Today";
+  } else if (messageDate.getTime() === yesterday.getTime()) {
+    return "Yesterday";
+  } else if (now.getTime() - date.getTime() < 7 * 24 * 60 * 60 * 1000) {
+    // Within the last week
+    return date.toLocaleDateString('en-US', { weekday: 'long' });
+  } else {
+    // Older than a week
+    return date.toLocaleDateString('en-US', { 
+      day: 'numeric',
+      month: 'long',
+      year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+    });
+  }
+}
+
+// Helper function to check if date is today
+function isToday(date) {
+  const today = new Date();
+  return date.getDate() === today.getDate() &&
+         date.getMonth() === today.getMonth() &&
+         date.getFullYear() === today.getFullYear();
+}
+
+// Helper function to check if date is yesterday
+function isYesterday(date) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return date.getDate() === yesterday.getDate() &&
+         date.getMonth() === yesterday.getMonth() &&
+         date.getFullYear() === yesterday.getFullYear();
+}
+
+// Helper function to format time with AM/PM
+function formatTime(date) {
+  return date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
   });
 }
 
@@ -671,7 +764,7 @@ function renderMessages() {
     return;
   }
 
-  console.log("Rendering", currentMessages.length, "messages");
+  console.log("Rendering", currentMessages.length, "messages including date separators");
   
   if (currentMessages.length === 0) {
     container.innerHTML = `
@@ -684,6 +777,17 @@ function renderMessages() {
   }
 
   container.innerHTML = currentMessages.map(msg => {
+    if (msg.type === 'date-separator') {
+      // Render date separator
+      return `
+        <div class="date-separator" data-date="${msg.dateKey}">
+          <div class="date-separator-line"></div>
+          <div class="date-separator-text">${msg.date}</div>
+          <div class="date-separator-line"></div>
+        </div>
+      `;
+    }
+    
     const isReceived = msg.type === 'received';
     let avatarHtml = '';
     
@@ -698,15 +802,26 @@ function renderMessages() {
       `;
     }
 
+    // Add timestamp with hover tooltip
+    const fullDateTime = msg.rawDate ? msg.rawDate.toLocaleString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    }) : msg.time;
+
     return `
-      <div class="message ${msg.type}" data-message-id="${msg.id}" data-sender-id="${msg.senderId}">
+      <div class="message ${msg.type}" data-message-id="${msg.id}" data-sender-id="${msg.senderId}" data-timestamp="${msg.rawDate?.toISOString() || ''}">
         ${avatarHtml}
         <div class="message-content-wrapper">
           <div class="message-bubble">
             <div class="message-text">${msg.text}</div>
           </div>
           <div class="message-meta">
-            <span class="message-time">${msg.time}</span>
+            <span class="message-time" title="${fullDateTime}">${msg.time}</span>
             ${msg.type === 'sent' ? '<span class="message-status">✓✓</span>' : ''}
           </div>
         </div>

@@ -528,6 +528,92 @@
             min-width: 0;
         }
 
+        /* ==================== DATE SEPARATORS ==================== */
+        .date-separator {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 24px 0;
+        padding: 0 16px;
+        }
+
+        .date-separator-line {
+        flex: 1;
+        height: 1px;
+        background-color: var(--border-color);
+        opacity: 0.5;
+        }
+
+        .date-separator-text {
+        padding: 6px 12px;
+        background-color: var(--bg-tertiary);
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 500;
+        border-radius: 12px;
+        margin: 0 12px;
+        white-space: nowrap;
+        }
+
+        /* Message timestamp hover effect */
+        .message-time {
+        position: relative;
+        cursor: default;
+        }
+
+        .message-time:hover::after {
+        content: attr(title);
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        background-color: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        white-space: nowrap;
+        z-index: 1000;
+        pointer-events: none;
+        margin-bottom: 5px;
+        }
+
+        .message-time:hover::before {
+        content: '';
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        border: 5px solid transparent;
+        border-top-color: rgba(0, 0, 0, 0.8);
+        margin-bottom: -5px;
+        z-index: 1000;
+        pointer-events: none;
+        }
+
+        /* Better message grouping */
+        .message {
+        margin-bottom: 4px;
+        }
+
+        .message:last-child {
+        margin-bottom: 0;
+        }
+
+        /* Group consecutive messages from same sender */
+        .message.received + .message.received[data-sender-id] {
+        margin-top: 2px;
+        }
+
+        .message.received + .message.received[data-sender-id] .message-avatar {
+        visibility: hidden;
+        }
+
+        .message.received + .message.received[data-sender-id] .message-bubble {
+        margin-left: 40px; /* Same as avatar width */
+        }
+        /* end */
+        
         .message.sent .message-content-wrapper {
             align-items: flex-end;
         }
