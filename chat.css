@@ -1615,7 +1615,7 @@
             margin-right: 8px;
         }
 
-        /* Add these styles to your chat.css file */
+        /* Add these styles to your chat.css file
         .btn-logout {
             background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
             color: white;
@@ -1648,7 +1648,7 @@
 
         .header-actions .icon-btn[onclick*="logout"]:hover {
             background: rgba(239, 68, 68, 0.2);
-        }
+        } */
 
         /* Loading State */
         .loading-dots {
@@ -2019,4 +2019,41 @@
         .participants-list {
             max-height: 150px;
         }
+        }
+
+        .logout-item {
+        background: linear-gradient(135deg, #f07620, #e56e1d);
+        border-radius: 14px;
+        padding: 16px 20px;
+        transition: 0.25s ease;
+        color: white;
+        box-shadow: 0 4px 14px rgba(240, 118, 32, 0.4);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        /* Hover effect ONLY on logout */
+        .logout-item:hover {
+        background: linear-gradient(135deg, #e56e1d, #d66218); /* darker orange on hover */
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(240, 118, 32, 0.55);
+        }
+
+        /* Logout icon */
+        .logout-icon {
+        color: white;
+        font-size: 22px;
+        font-weight: 600;
+        }
+
+        /* Title */
+        .logout-item .setting-label {
+        color: white;
+        font-weight: 700;
+        font-size: 17px;
+        }
+
+        /* Subtitle */
+        .logout-item .setting-description {
+        color: #ffe8d6; /* soft cream/orange tint */
+        font-size: 13px;
         }
