@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard - School Communication</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="analytics.css">
+</head>
+<body>
+    <!-- Sidebar - 100px wide with centered icons -->
+    <div class="sidebar">
+         <a href="mychats.html" class="nav-item">
+            <i class="fas fa-comment"></i>
+            <span>My Chat</span>
+        </a>
+        <a href="all-conversations.html" class="nav-item">
+            <i class="fas fa-comments"></i>
+            <span>All</span>
+        </a>
+        <a href="flagged.html" class="nav-item">
+            <i class="fas fa-flag"></i>
+            <span>Flagged</span>
+        </a>
+        <a href="analytics.html" class="nav-item active">
+            <i class="fas fa-chart-line"></i>
+            <span>Analytics</span>
+        </a>
+        <a href="settings.html" class="nav-item">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+    </div>
+    
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Header with title and subtitle -->
+        <div class="header">
+            <div class="header-left">
+                <h1 class="page-title">Analytics Dashboard</h1>
+                <p class="page-subtitle">Gain valuable insights about conversations happening in your school community through real-time sentiment analysis.</p>
+            </div>
+            
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search conversations...">
+            </div>
+        </div>
+    
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Hero Section -->
+        <div class="hero-section">
+            <h1 class="hero-title">Conversations Analytics</h1>
+            <p class="hero-subtitle">
+                A centralized view of all conversations across your school. Gain valuable insights about the 
+                conversations happening in your school community through real-time sentiment analysis.
+            </p>
+        </div>
+        
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon" style="background-color: var(--primary-pastel); color: var(--primary);">
+                        <i class="fas fa-comments"></i>
+                    </div>
+                    <span class="stat-trend trend-up">
+                        <i class="fas fa-arrow-up"></i>
+                        12%
+                    </span>
+                </div>
+                <div class="stat-value">1,247</div>
+                <div class="stat-label">Active Conversations</div>
+                <div class="stat-comparison">
+                    <i class="fas fa-calendar-week"></i>
+                    <span>142 more than last week</span>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon" style="background-color: var(--secondary-pastel); color: var(--secondary);">
+                        <i class="fas fa-smile"></i>
+                    </div>
+                    <span class="stat-trend trend-up">
+                        <i class="fas fa-arrow-up"></i>
+                        5.2%
+                    </span>
+                </div>
+                <div class="stat-value">84.7%</div>
+                <div class="stat-label">Positive Sentiment</div>
+                <div class="stat-comparison">
+                    <i class="fas fa-calendar-week"></i>
+                    <span>Up from 80.5% last week</span>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon" style="background-color: var(--danger-pastel); color: var(--danger);">
+                        <i class="fas fa-flag"></i>
+                    </div>
+                    <span class="stat-trend trend-down">
+                        <i class="fas fa-arrow-down"></i>
+                        15%
+                    </span>
+                </div>
+                <div class="stat-value">23</div>
+                <div class="stat-label">Flagged Conversations</div>
+                <div class="stat-comparison">
+                    <i class="fas fa-calendar-week"></i>
+                    <span>4 fewer than last week</span>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon" style="background-color: var(--warning-pastel); color: var(--warning);">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <span class="stat-trend trend-up">
+                        <i class="fas fa-arrow-up"></i>
+                        8%
+                    </span>
+                </div>
+                <div class="stat-value">2.4 min</div>
+                <div class="stat-label">Avg. Response Time</div>
+                <div class="stat-comparison">
+                    <i class="fas fa-calendar-week"></i>
+                    <span>Improved from 2.6 min</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sentiment Analysis Section -->
+        <div class="sentiment-section">
+            <div class="sentiment-card">
+                <div class="card-header">
+                    <h3 class="card-title">Sentiment Analysis Overview</h3>
+                    <p class="card-subtitle">Real-time sentiment scores across all school conversations</p>
+                </div>
+                
+                <!-- Sentiment Meter -->
+                <div class="sentiment-meter">
+                    <div class="meter-indicator"></div>
+                </div>
+                
+                <div class="meter-labels">
+                    <div class="meter-label">
+                        <div class="label-dot" style="background-color: var(--danger);"></div>
+                        <div class="label-text">Negative</div>
+                    </div>
+                    <div class="meter-label">
+                        <div class="label-dot" style="background-color: var(--warning);"></div>
+                        <div class="label-text">Neutral</div>
+                    </div>
+                    <div class="meter-label">
+                        <div class="label-dot" style="background-color: var(--secondary);"></div>
+                        <div class="label-text">Positive</div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 40px;">
+                    <h4 style="margin-bottom: 20px; font-weight: 400; color: var(--gray-900);">Current Sentiment Score: <span style="color: var(--secondary);">7.8/10</span></h4>
+                    <p style="color: var(--gray-600); line-height: 1.6;">
+                        The overall sentiment in school conversations is <strong>positive</strong>, with a noticeable improvement 
+                        in teacher-student communication. Most concerns are related to workload, which shows opportunities 
+                        for curriculum adjustments.
+                    </p>
+                </div>
+            </div>
+            
+            <div class="sentiment-card">
+                <div class="card-header">
+                    <h3 class="card-title">Sentiment Distribution</h3>
+                    <p class="card-subtitle">Breakdown by conversation type</p>
+                </div>
+                
+                <div class="sentiment-distribution">
+                    <div class="sentiment-item">
+                        <div class="sentiment-info">
+                            <div class="sentiment-icon" style="background-color: var(--secondary-pastel); color: var(--secondary);">
+                                <i class="fas fa-smile"></i>
+                            </div>
+                            <div class="sentiment-text">
+                                <h4>Positive</h4>
+                                <p>Teacher-family, peer support</p>
+                            </div>
+                        </div>
+                        <div class="sentiment-percentage" style="color: var(--secondary);">64.7%</div>
+                    </div>
+                    
+                    <div class="sentiment-item">
+                        <div class="sentiment-info">
+                            <div class="sentiment-icon" style="background-color: var(--warning-pastel); color: var(--warning);">
+                                <i class="fas fa-meh"></i>
+                            </div>
+                            <div class="sentiment-text">
+                                <h4>Neutral</h4>
+                                <p>Administrative, informational</p>
+                            </div>
+                        </div>
+                        <div class="sentiment-percentage" style="color: var(--warning);">28.5%</div>
+                    </div>
+                    
+                    <div class="sentiment-item">
+                        <div class="sentiment-info">
+                            <div class="sentiment-icon" style="background-color: var(--danger-pastel); color: var(--danger);">
+                                <i class="fas fa-frown"></i>
+                            </div>
+                            <div class="sentiment-text">
+                                <h4>Negative</h4>
+                                <p>Concerns, issues, complaints</p>
+                            </div>
+                        </div>
+                        <div class="sentiment-percentage" style="color: var(--danger);">6.8%</div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 30px; padding: 20px; background-color: var(--primary-pastel); border-radius: 3px;">
+                    <h4 style="font-weight: 400; color: var(--primary); margin-bottom: 8px;">Insight</h4>
+                    <p style="color: var(--gray-600); font-size: 0.95rem;">
+                        Negative sentiment decreased by <strong>15%</strong> this week, with most improvements in 
+                        teacher-student communication channels.
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- MODIFIED: Monthly Conversation Analytics - Fixed label issue -->
+        <div class="conversation-analytics">
+            <div class="sentiment-card">
+                <div class="card-header">
+                    <h3 class="card-title">Monthly Conversation Volume Trends</h3>
+                    <p class="card-subtitle">Year-to-date monthly message activity with sentiment analysis</p>
+                </div>
+                
+                <div class="conversation-chart">
+                    <div class="chart-container">
+                        <!-- Grid Lines with Labels -->
+                        <div class="chart-grid">
+                            <div class="grid-line">
+                                <span class="grid-label">50K</span>
+                            </div>
+                            <div class="grid-line">
+                                <span class="grid-label">40K</span>
+                            </div>
+                            <div class="grid-line">
+                                <span class="grid-label">30K</span>
+                            </div>
+                            <div class="grid-line">
+                                <span class="grid-label">20K</span>
+                            </div>
+                            <div class="grid-line">
+                                <span class="grid-label">10K</span>
+                            </div>
+                            <div class="grid-line">
+                                <span class="grid-label">0</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Bars Container for 12 months -->
+                        <div class="chart-bars-container" id="monthlyChart">
+                            <!-- Bars will be generated by JavaScript -->
+                        </div>
+                        
+                        <!-- X-Axis Labels -->
+                        <div class="x-axis" id="monthlyXAxis">
+                            <!-- X-axis labels will be generated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Monthly Comparison Stats -->
+                <div class="monthly-comparison">
+                    <div class="month-stat">
+                        <div class="month-stat-value">42,857</div>
+                        <div class="month-stat-label">Current Month</div>
+                 
+                    </div>
+                    <div class="month-stat">
+                        <div class="month-stat-value">38,245</div>
+                        <div class="month-stat-label">Monthly Average</div>
+                   
+                    </div>
+                    <div class="month-stat">
+                        <div class="month-stat-value">7.8/10</div>
+                        <div class="month-stat-label">Avg. Monthly Sentiment</div>
+                     
+                    </div>
+                    <div class="month-stat">
+                        <div class="month-stat-value">Sept</div>
+                        <div class="month-stat-label">Peak Month</div>
+                        <div class="month-stat-trend">
+                            48,921 messages
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- Conversation Types -->
+        <div class="conversation-types">
+            <div class="type-card">
+                <div class="type-header">
+                    <div class="type-icon" style="background-color: var(--primary);">
+                        <i class="fas fa-chalkboard-teacher"></i>
+                    </div>
+                    <div class="type-title">Teacher-Student</div>
+                </div>
+                <div class="type-stats">
+                    <div class="type-stat">
+                        <h3>568</h3>
+                        <p>Active Conversations</p>
+                    </div>
+                    <div class="type-stat">
+                        <h3>8.2</h3>
+                        <p>Avg. Sentiment</p>
+                    </div>
+                </div>
+                <div class="type-progress">
+                    <div class="type-progress-fill" style="background-color: var(--primary); width: 75%;"></div>
+                </div>
+                <div style="margin-top: 20px; font-size: 0.9rem; color: var(--gray-600);">
+                    Most concerns: Assignment deadlines, clarification requests
+                </div>
+            </div>
+            
+            <div class="type-card">
+                <div class="type-header">
+                    <div class="type-icon" style="background-color: var(--purple);">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="type-title">Teacher-Family</div>
+                </div>
+                <div class="type-stats">
+                    <div class="type-stat">
+                        <h3>324</h3>
+                        <p>Active Conversations</p>
+                    </div>
+                    <div class="type-stat">
+                        <h3>8.9</h3>
+                        <p>Avg. Sentiment</p>
+                    </div>
+                </div>
+                <div class="type-progress">
+                    <div class="type-progress-fill" style="background-color: var(--purple); width: 45%;"></div>
+                </div>
+                <div style="margin-top: 20px; font-size: 0.9rem; color: var(--gray-600);">
+                    Most discussed: Student progress, curriculum questions
+                </div>
+            </div>
+            
+            <div class="type-card">
+                <div class="type-header">
+                    <div class="type-icon" style="background-color: var(--secondary);">
+                        <i class="fas fa-user-friends"></i>
+                    </div>
+                    <div class="type-title">Teacher-Teacher</div>
+                </div>
+                <div class="type-stats">
+                    <div class="type-stat">
+                        <h3>187</h3>
+                        <p>Active Conversations</p>
+                    </div>
+                    <div class="type-stat">
+                        <h3>7.6</h3>
+                        <p>Avg. Sentiment</p>
+                    </div>
+                </div>
+                <div class="type-progress">
+                    <div class="type-progress-fill" style="background-color: var(--secondary); width: 25%;"></div>
+                </div>
+                <div style="margin-top: 20px; font-size: 0.9rem; color: var(--gray-600);">
+                    Most discussed: Collaboration, resource sharing, meetings
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    
+    <script type="module" src="analytics.js"></script>
+</body>
+</html>

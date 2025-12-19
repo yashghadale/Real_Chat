@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Conversations - School Communication Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="all-conversations.css">
+</head>
+
+<body>
+    <!-- Sidebar - 100px wide with centered icons -->
+    <div class="sidebar">
+        <a href="mychats.html" class="nav-item">
+            <i class="fas fa-comment"></i>
+            <span>My Chat</span>
+        </a>
+        <a href="all-conversations.html" class="nav-item active">
+            <i class="fas fa-comments"></i>
+            <span>All</span>
+        </a>
+        <a href="flagged.html" class="nav-item">
+            <i class="fas fa-flag"></i>
+            <span>Flagged</span>
+        </a>
+        <a href="analytics.html" class="nav-item">
+            <i class="fas fa-chart-line"></i>
+            <span>Analytics</span>
+        </a>
+        <a href="settings.html" class="nav-item">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Header with title and subtitle -->
+        <div class="header">
+            <div class="header-left">
+                <h1 class="page-title">Conversations</h1>
+                <p class="page-subtitle">Track school conversations, view latest activity and sentiment scores.</p>
+            </div>
+
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search conversations..." id="mainSearch">
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Stats Bar -->
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <div class="stat-icon" style="background-color: #e0f2fe; color: #0369a1;">
+                        <i class="fas fa-comments"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="activeConversationsCount">35</h3>
+                        <p>Active conversations</p>
+                    </div>
+                </div>
+
+                <div class="stat-item">
+                    <div class="stat-icon" style="background-color: #fee2e2; color: #dc2626;">
+                        <i class="fas fa-flag"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="flaggedCount">23</h3>
+                        <p>Flagged messages</p>
+                    </div>
+                </div>
+
+                <div class="stat-item">
+                    <div class="stat-icon" style="background-color: #d1fae5; color: #059669;">
+                        <i class="fas fa-user-check"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>84%</h3>
+                        <p>Positive sentiment</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Status -->
+            <div class="filter-status" id="filterStatus" style="display: none;">
+                <div class="filter-tags" id="filterTags">
+                    <!-- Active filters will appear here -->
+                </div>
+                <button class="clear-filters-btn" id="clearFiltersBtn">
+                    Clear All Filters
+                </button>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <div class="search-box" style="width: 350px;">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="Search conversations by name, type, or content..."
+                        id="conversationSearch">
+                </div>
+
+                <div class="filter-actions">
+                    <!-- Toggle buttons container for All/Flagged -->
+                    <div class="toggle-buttons">
+                        <button class="filter-btn active" id="allConversationsBtn">
+                            <i class="fas fa-list"></i>
+                            All Conversations
+                        </button>
+                        <button class="filter-btn" id="flaggedOnlyBtn">
+                            <i class="fas fa-flag"></i>
+                            Flagged Only
+                        </button>
+                    </div>
+
+                    <!-- Type Filter -->
+                    <div class="type-filter-container">
+                        <button class="filter-btn" id="typeFilterBtn">
+                            <i class="fas fa-filter"></i>
+                            Type
+                            <i class="fas fa-chevron-down" style="font-size: 0.8rem;"></i>
+                        </button>
+                        <div class="type-filter-dropdown" id="typeFilterDropdown">
+                            <button class="type-option" data-type="all">
+                                <div class="type-color-indicator" style="background-color: var(--gray-400);"></div>
+                                All Types
+                            </button>
+                            <button class="type-option" data-type="teacher-student">
+                                <div class="type-color-indicator" style="background-color: #dbeafe;"></div>
+                                Teacher-Student
+                            </button>
+                            <button class="type-option" data-type="teacher-family">
+                                <div class="type-color-indicator" style="background-color: #dcfce7;"></div>
+                                Teacher-Family
+                            </button>
+                            <button class="type-option" data-type="teacher-teacher">
+                                <div class="type-color-indicator" style="background-color: #fef3c7;"></div>
+                                Teacher-Teacher
+                            </button>
+                            <button class="type-option" data-type="class-channel">
+                                <div class="type-color-indicator" style="background-color: #f3e8ff;"></div>
+                                Class Channel
+                            </button>
+                            <button class="type-option" data-type="family-channel">
+                                <div class="type-color-indicator" style="background-color: #fce7f3;"></div>
+                                Family Channel
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Date Filter -->
+                    <div class="date-filter-container">
+                        <button class="filter-btn" id="dateFilterBtn">
+                            <i class="far fa-calendar-alt"></i>
+                            Date Range
+                            <i class="fas fa-chevron-down" style="font-size: 0.8rem;"></i>
+                        </button>
+                        <div class="date-filter-dropdown" id="dateFilterDropdown">
+                            <div class="date-filter-options">
+                                <button class="date-option" data-range="today">
+                                    <i class="far fa-calendar-check"></i>
+                                    Today
+                                </button>
+                                <button class="date-option" data-range="yesterday">
+                                    <i class="far fa-calendar"></i>
+                                    Yesterday
+                                </button>
+                                <button class="date-option active" data-range="this-week">
+                                    <i class="far fa-calendar-alt"></i>
+                                    This Week
+                                </button>
+                                <button class="date-option" data-range="last-week">
+                                    <i class="far fa-calendar-minus"></i>
+                                    Last Week
+                                </button>
+                                <button class="date-option" data-range="last-30-days">
+                                    <i class="far fa-calendar"></i>
+                                    Last 30 Days
+                                </button>
+                            </div>
+                            <div class="date-picker-section">
+                                <h4>Custom Date</h4>
+                                <input type="date" class="custom-date-input" id="customDate">
+                                <button class="apply-date-btn" id="applyCustomDate">
+                                    Apply Date
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conversations Table -->
+            <div class="card">
+                <div class="table-container">
+                    <table id="conversationsTable">
+                        <thead>
+                            <tr>
+                                <th>Conversations</th>
+                                <th style="width: 80px;">Flagged</th>
+                                <th style="width: 150px;">Type</th>
+                                <th style="width: 130px;">Last activity</th>
+                                <th class="actions-cell">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Conversations will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="pagination">
+                    <!-- Change this line in the pagination section -->
+                    <div class="pagination-info" id="paginationInfo">
+                        Showing 1 to 14 of 35 conversations
+                    </div>
+
+                    <div class="pagination-controls">
+                        <button class="pagination-btn disabled" id="prevPageBtn">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button class="pagination-btn active" data-page="1">1</button>
+                        <button class="pagination-btn" data-page="2">2</button>
+                        <button class="pagination-btn" data-page="3">3</button>
+                        <button class="pagination-btn" data-page="4">4</button>
+                        <button class="pagination-btn" data-page="5">5</button>
+                        <button class="pagination-btn" id="nextPageBtn">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script type="module" src="all-conversations.js"></script>
+</body>
+
+</html>

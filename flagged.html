@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flagged Conversations - School Communication Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="flagged.css">
+</head>
+
+<body>
+    <!-- Sidebar - 100px wide with centered icons -->
+    <div class="sidebar">
+         <a href="mychats.html" class="nav-item">
+            <i class="fas fa-comment"></i>
+            <span>My Chat</span>
+        </a>
+        <a href="all-conversations.html" class="nav-item">
+            <i class="fas fa-comments"></i>
+            <span>All</span>
+        </a>
+        <a href="flagged.html" class="nav-item active">
+            <i class="fas fa-flag"></i>
+            <span>Flagged</span>
+        </a>
+        <a href="analytics.html" class="nav-item">
+            <i class="fas fa-chart-line"></i>
+            <span>Analytics</span>
+        </a>
+        <a href="settings.html" class="nav-item">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+    </div>
+    
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Header with title and subtitle -->
+        <div class="header">
+            <div class="header-left">
+                <h1 class="page-title">Flagged conversations</h1>
+                <p class="page-subtitle">Review flagged conversations by analysing their scores and examining summaries</p>
+            </div>
+            
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search flagged conversations...">
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Stats Bar -->
+            <div class="stats-bar">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background-color: #fee2e2; color: #dc2626;">
+                        <i class="fas fa-flag"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>23</h3>
+                        <p>Flagged conversations</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon" style="background-color: #fef3c7; color: #92400e;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>42</h3>
+                        <p>Flagged messages</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon" style="background-color: #dbeafe; color: #1e40af;">
+                        <i class="fas fa-user-friends"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>18</h3>
+                        <p>Students involved</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon" style="background-color: #dcfce7; color: #166534;">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>8</h3>
+                        <p>Resolved issues</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <div class="search-box" style="width: 350px;">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="Search flagged conversations..." id="searchFlagged">
+                </div>
+
+                <div class="filter-actions">
+                    <button class="filter-btn active">
+                        <i class="fas fa-list"></i>
+                        All Flagged
+                    </button>
+                    <button class="filter-btn">
+                        <i class="fas fa-exclamation-circle"></i>
+                        High Priority
+                    </button>
+                
+                    <button class="primary-btn">
+                        <i class="fas fa-file-export"></i>
+                        Export Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Flagged Conversations Container -->
+            <div class="flagged-container" id="flaggedContainer">
+                <!-- Flagged Conversation 1 -->
+                <div class="flagged-card">
+                    <div class="flagged-header">
+                        <div class="user-profiles-container">
+                            <div class="conversation-users">
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #e0e7ff; color: #4f46e5;">JW
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Jenny Wilson</div>
+                                        <div class="user-role">Student • Grade 11</div>
+                                    </div>
+                                </div>
+                                <div class="conversation-separator">
+                                    <i class="fas fa-comments"></i>
+                                </div>
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #fce7f3; color: #be185d;">TW
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Theresa Webb</div>
+                                        <div class="user-role">Teacher • Math Dept</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flagged-header-right">
+                            <span class="flagged-count">1 flagged message</span>
+                            <div class="flagged-actions">
+                                <button class="action-btn view-btn">
+                                    View conversation
+                                </button>
+                                <button class="action-btn resolve-btn">
+                                    Mark as resolved
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flag">
+                        <div class="flagged-messages">
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #e0e7ff; color: #4f46e5;">JW</div>
+                                        <div>
+                                            <div class="message-author">Jenny Wilson</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">2:45 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    I've tried, but it still feels like too much. And the pressure to keep up is stressing
+                                    me out even more 😔
+                                </div>
+                                <div class="message-sentiment sentiment-negative">Negative Sentiment</div>
+                            </div>
+                        </div>
+
+                        <div class="flagged-summary">
+                            <div class="summary-title">Summary of this conversation</div>
+                            <div class="summary-item">Student expresses frustration and stress due to workload.</div>
+                            <div class="summary-item">Teacher acknowledges the concerns.</div>
+                            <div class="summary-item">Teacher suggests breaking down tasks for manageability.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flagged Conversation 2 -->
+                <div class="flagged-card">
+                    <div class="flagged-header">
+                        <div class="user-profiles-container">
+                            <div class="conversation-users">
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #d1fae5; color: #065f46;">RE
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Ralph Edwards</div>
+                                        <div class="user-role">Teacher • Science Dept</div>
+                                    </div>
+                                </div>
+                                <div class="conversation-separator">
+                                    <i class="fas fa-comments"></i>
+                                </div>
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #e0e7ff; color: #4f46e5;">MM
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Marvin McKinney</div>
+                                        <div class="user-role">Student • Grade 10</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flagged-header-right">
+                            <span class="flagged-count">3 flagged messages</span>
+                            <div class="flagged-actions">
+                                <button class="action-btn view-btn">
+                                    View conversation
+                                </button>
+                                <button class="action-btn resolve-btn">
+                                    Mark as resolved
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flag">
+                        <div class="flagged-messages">
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #e0e7ff; color: #4f46e5;">MM</div>
+                                        <div>
+                                            <div class="message-author">Marvin McKinney</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">2:45 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    I've tried, but it still feels like too much. And the pressure to keep up is stressing
+                                    me out even more.
+                                </div>
+                                <div class="message-sentiment sentiment-negative">Negative Sentiment</div>
+                            </div>
+
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #e0e7ff; color: #4f46e5;">MM</div>
+                                        <div>
+                                            <div class="message-author">Marvin McKinney</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">2:50 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    I don't think the teacher understands how difficult this is for me. I'm considering
+                                    dropping the class.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">High Concern</div>
+                            </div>
+
+                            <a class="show-more" id="showMore1">
+                                <i class="fas fa-chevron-down"></i>
+                                Show more
+                            </a>
+                        </div>
+
+                        <div class="flagged-summary">
+                            <div class="summary-title">Summary of this conversation</div>
+                            <div class="summary-item">Student expresses frustration with assignment difficulty.</div>
+                            <div class="summary-item">Perception of a lack of teacher empathy is voiced.</div>
+                            <div class="summary-item">Inadequate resources are mentioned as a concern.</div>
+                            <div class="summary-item">Boredom with lectures becomes a point of discussion.</div>
+                            <div class="summary-item">Concerns about unfair spelling are raised.</div>
+                            <div class="summary-item">Teacher acknowledges all the mentioned concerns.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flagged Conversation 3 -->
+                <div class="flagged-card">
+                    <div class="flagged-header">
+                        <div class="user-profiles-container">
+                            <div class="conversation-users-group">
+                                
+                                <div class="group-info">
+                                    <h3 class="flagged-title">Physics BA Group Discussion</h3>
+                                    <div class="group-subtitle">5 students + Teacher (Dr. Robert Kim)</div>
+                                </div>
+                                <div class="group-avatars">
+                                    <div class="group-avatar" style="background-color: #e0e7ff; color: #4f46e5;"
+                                        title="Theresa Webb">TW</div>
+                                    <div class="group-avatar" style="background-color: #fef3c7; color: #92400e;"
+                                        title="Alex Johnson">AJ</div>
+                                    <div class="group-avatar" style="background-color: #dbeafe; color: #1e40af;"
+                                        title="Michael Chen">MC</div>
+                                    <div class="group-avatar" style="background-color: #fce7f3; color: #be185d;"
+                                        title="Sarah Lee">SL</div>
+                                    <div class="group-avatar-more">+3</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flagged-header-right">
+                            <span class="flagged-count">4 flagged messages</span>
+                            <div class="flagged-actions">
+                                <button class="action-btn view-btn">
+                                    View conversation
+                                </button>
+                                <button class="action-btn resolve-btn">
+                                    Assign to counselor
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flag">
+                        <div class="flagged-messages">
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #e0e7ff; color: #4f46e5;">TW</div>
+                                        <div>
+                                            <div class="message-author">Theresa Webb</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">10:15 AM</div>
+                                </div>
+                                <div class="message-content">
+                                    Well, I've been feeling really frustrated lately. The workload is overwhelming, and I'm
+                                    struggling to keep up with assignments 😔
+                                </div>
+                                <div class="message-sentiment sentiment-negative">Negative Sentiment</div>
+                            </div>
+
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #fef3c7; color: #92400e;">AJ</div>
+                                        <div>
+                                            <div class="message-author">Alex Johnson</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">10:20 AM</div>
+                                </div>
+                                <div class="message-content">
+                                    I agree with Theresa. The last exam was unfairly difficult compared to what we studied.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">Medium Concern</div>
+                            </div>
+
+                            <a class="show-more" id="showMore2">
+                                <i class="fas fa-chevron-down"></i>
+                                Show 2 more messages
+                            </a>
+                        </div>
+
+                        <div class="flagged-summary">
+                            <div class="summary-title">Summary of this conversation</div>
+                            <div class="summary-item">Multiple students express frustration with course difficulty.</div>
+                            <div class="summary-item">Concerns about exam fairness are raised.</div>
+                            <div class="summary-item">Workload is described as overwhelming by multiple students.</div>
+                            <div class="summary-item">Teacher provides clarification on exam expectations.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flagged Conversation 4 -->
+                <div class="flagged-card">
+                    <div class="flagged-header">
+                        <div class="user-profiles-container">
+                            <div class="conversation-users">
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #a7f3d0; color: #047857;">KW
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Kristin Watson</div>
+                                        <div class="user-role">Teacher • Grade 8</div>
+                                    </div>
+                                </div>
+                                <div class="conversation-separator">
+                                    <i class="fas fa-comments"></i>
+                                </div>
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #bfdbfe; color: #1e40af;">BS
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Brooklyn Simmons</div>
+                                        <div class="user-role">Parent</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flagged-header-right">
+                            <span class="flagged-count">2 flagged messages</span>
+                            <div class="flagged-actions">
+                                <button class="action-btn view-btn">
+                                    View conversation
+                                </button>
+                                <button class="action-btn resolve-btn">
+                                    Schedule meeting
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flag">
+                        <div class="flagged-messages">
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #bfdbfe; color: #1e40af;">BS</div>
+                                        <div>
+                                            <div class="message-author">Brooklyn Simmons</div>
+                                            <div class="message-role">Parent</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">Yesterday, 3:30 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    I'm very concerned about my child's recent behavior. He's been coming home stressed and
+                                    crying about school.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">High Concern</div>
+                            </div>
+
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #a7f3d0; color: #047857;">KW</div>
+                                        <div>
+                                            <div class="message-author">Kristin Watson</div>
+                                            <div class="message-role">Teacher</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">Yesterday, 4:15 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    I've noticed he's been withdrawn in class too. This is definitely something we need to
+                                    address immediately.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">High Priority</div>
+                            </div>
+                        </div>
+
+                        <div class="flagged-summary">
+                            <div class="summary-title">Summary of this conversation</div>
+                            <div class="summary-item">Parent reports child exhibiting signs of severe stress.</div>
+                            <div class="summary-item">Teacher confirms behavioral changes in classroom.</div>
+                            <div class="summary-item">Both parties agree on need for immediate intervention.</div>
+                            <div class="summary-item">Meeting scheduled to discuss support plan.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flagged Conversation 5 -->
+                <div class="flagged-card">
+                    <div class="flagged-header">
+                        <div class="user-profiles-container">
+                            <div class="conversation-users">
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #fde68a; color: #92400e;">JJ
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Jacob Jones</div>
+                                        <div class="user-role">Teacher • English Dept</div>
+                                    </div>
+                                </div>
+                                <div class="conversation-separator">
+                                    <i class="fas fa-comments"></i>
+                                </div>
+                                <div class="user-profile-small">
+                                    <div class="user-avatar-small" style="background-color: #ddd6fe; color: #5b21b6;">GH
+                                    </div>
+                                    <div class="user-info-small">
+                                        <div class="user-name">Guy Hawkins</div>
+                                        <div class="user-role">School Administrator</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <h3 class="flagged-title">Jacob Jones <> Guy Hawkins</h3>
+                        </div>
+                        <div class="flagged-header-right">
+                            <span class="flagged-count">1 flagged message</span>
+                            <div class="flagged-actions">
+                                <button class="action-btn view-btn">
+                                    View conversation
+                                </button>
+                                <button class="action-btn resolve-btn" style="background-color: #dc2626; color: white;">
+                                    Urgent Action
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flag">
+                        <div class="flagged-messages">
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar"
+                                            style="background-color: #fde68a; color: #92400e;">JJ</div>
+                                        <div>
+                                            <div class="message-author">Jacob Jones</div>
+                                            <div class="message-role">Teacher</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">2 days ago, 11:20 AM</div>
+                                </div>
+                                <div class="message-content">
+                                    I'm really concerned about the bullying I've been witnessing in the hallway. Several
+                                    students are being targeted.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">Critical Issue</div>
+                            </div>
+                        </div>
+
+                        <div class="flagged-summary">
+                            <div class="summary-title">Summary of this conversation</div>
+                            <div class="summary-item">Teacher reports witnessing bullying incidents.</div>
+                            <div class="summary-item">Specific students identified as targets.</div>
+                            <div class="summary-item">Administrator acknowledges seriousness of report.</div>
+                            <div class="summary-item">Investigation and intervention plan discussed.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flagged Conversation 6 -->
+                <div class="flagged-card">
+                    <div class="flagged-header">
+                        <div class="user-profiles-container">
+                            <div class="conversation-users-group">
+                               
+                                <div class="group-info">
+                                    <h3 class="flagged-title">Chemistry 78 Lab Group</h3>
+                                    <div class="group-subtitle">Multiple students + Lab Assistant</div>
+                                </div>
+                                 <div class="group-avatars">
+                                    <div class="group-avatar anonymous" title="Anonymous Student">A</div>
+                                    <div class="group-avatar anonymous" title="Anonymous Student">A</div>
+                                    <div class="group-avatar" style="background-color: #fecaca; color: #991b1b;"
+                                        title="Lab Assistant">LA</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flagged-header-right">
+                            <span class="flagged-count">3 flagged messages</span>
+                            <div class="flagged-actions">
+                                <button class="action-btn view-btn">
+                                    View conversation
+                                </button>
+                                <button class="action-btn resolve-btn">
+                                    Log safety issue
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flag">
+                        <div class="flagged-messages">
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar anonymous">A</div>
+                                        <div>
+                                            <div class="message-author">Student (Anonymous)</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">3 days ago, 2:30 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    The lab equipment is unsafe. Last week, a beaker cracked during heating and nearly
+                                    caused an injury.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">Safety Concern</div>
+                            </div>
+
+                            <div class="flagged-message">
+                                <div class="message-header">
+                                    <div class="message-author-info">
+                                        <div class="message-author-avatar anonymous">A</div>
+                                        <div>
+                                            <div class="message-author">Another Student</div>
+                                            <div class="message-role">Student</div>
+                                        </div>
+                                    </div>
+                                    <div class="message-time">3 days ago, 2:45 PM</div>
+                                </div>
+                                <div class="message-content">
+                                    I can confirm this. The safety goggles are also scratched and hard to see through.
+                                </div>
+                                <div class="message-sentiment sentiment-warning">Safety Concern</div>
+                            </div>
+
+                            <a class="show-more" id="showMore3">
+                                <i class="fas fa-chevron-down"></i>
+                                Show more
+                            </a>
+                        </div>
+
+                        <div class="flagged-summary">
+                            <div class="summary-title">Summary of this conversation</div>
+                            <div class="summary-item">Multiple students report unsafe lab conditions.</div>
+                            <div class="summary-item">Specific equipment issues identified.</div>
+                            <div class="summary-item">Potential safety hazards documented.</div>
+                            <div class="summary-item">Teacher requests immediate equipment audit.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Pagination -->
+            <div class="pagination">
+                <button class="pagination-btn disabled">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <button class="pagination-btn active">1</button>
+                <button class="pagination-btn">2</button>
+                <button class="pagination-btn">3</button>
+                <button class="pagination-btn">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="flagged.js"></script>
+</body>
+
+</html>
