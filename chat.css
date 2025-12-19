@@ -2684,12 +2684,15 @@
     gap: 10px;
 }
 
+/* Better selected recipients display */
 .selected-recipients {
     margin-top: 20px;
     padding: 16px;
     background: var(--bg-tertiary);
     border-radius: 12px;
     border: 1px dashed var(--border);
+    max-height: 200px;
+    overflow-y: auto;
 }
 
 .selected-header {
@@ -2699,6 +2702,11 @@
     margin-bottom: 12px;
     font-weight: 500;
     color: var(--text-primary);
+    position: sticky;
+    top: 0;
+    background: var(--bg-tertiary);
+    padding: 4px 0;
+    z-index: 1;
 }
 
 .selected-count {
@@ -2713,8 +2721,34 @@
 .recipient-summary {
     font-size: 14px;
     line-height: 1.5;
-    color: var(--text-muted);
-    min-height: 20px;
+    color: var(--text-primary);
+}
+
+/* Teacher warning */
+.teacher-warning {
+    background: linear-gradient(135deg, #ffd93d 0%, #ffb347 100%);
+    padding: 16px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    text-align: center;
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 140, 66, 0.3);
+}
+
+.teacher-warning-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+    display: block;
+}
+
+/* Role indicator in sender info */
+.sender-subrole {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-left: 8px;
+    background: rgba(255, 140, 66, 0.1);
+    padding: 2px 8px;
+    border-radius: 10px;
 }
 
 /* Broadcast View Modal */

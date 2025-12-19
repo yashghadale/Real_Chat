@@ -2326,6 +2326,33 @@ function updateBroadcastUI() {
 
 // Open broadcast creation modal
 async function openBroadcastModal() {
+    // Check if teacher has subRole
+    if (currentUser.role === 'teacher' && !currentUser.subRole) {
+        showToast("Teachers must have a subRole assigned to send broadcasts");
+        
+        // Show message in modal instead
+        const modal = document.getElementById('broadcastModal');
+        if (modal) {
+            modal.innerHTML = `
+                <div class="modal-header">
+                    <h2 class="modal-title">Cannot Create Broadcast</h2>
+                    <button class="modal-close" onclick="closeBroadcastModal()">×</button>
+                </div>
+                <div class="broadcast-content" style="text-align: center; padding: 40px 20px;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">⚠️</div>
+                    <h3 style="margin-bottom: 12px; color: var(--text-primary);">SubRole Required</h3>
+                    <p style="color: var(--text-secondary); margin-bottom: 24px;">
+                        Teachers must have a subRole assigned to send broadcasts.<br>
+                        Please contact your administrator to get a subRole assigned.
+                    </p>
+                    <button class="btn-primary" onclick="closeBroadcastModal()">Close</button>
+                </div>
+            `;
+            modal.classList.add('active');
+        }
+        return;
+    }
+    
     const modal = document.getElementById('broadcastModal');
     if (!modal) return;
     
@@ -2343,8 +2370,8 @@ async function openBroadcastModal() {
     };
     
     // Update UI based on user role
-    updateRecipientOptions();
-    updateRecipientSummary();
+    await updateRecipientOptions();
+    await updateRecipientSummary();
     
     modal.classList.add('active');
 }
@@ -2497,43 +2524,125 @@ function toggleClassSelection(type) {
 }
 
 // Update recipient summary
-function updateRecipientSummary() {
+async function updateRecipientSummary() {
     const summary = document.getElementById('recipientSummary');
     const count = document.getElementById('recipientCount');
     
     if (!summary || !count) return;
     
-    const selections = [];
-    
-    if (broadcastState.selectedRecipients.schoolWide) {
-        selections.push('Entire School');
-    }
-    
-    if (broadcastState.selectedRecipients.roles.length > 0) {
-        if (broadcastState.selectedRecipients.roles.length === 4) {
-            selections.push('All Roles');
+    try {
+        const selections = [];
+        let totalRecipients = 0;
+        
+        // 1. School-wide selection
+        if (broadcastState.selectedRecipients.schoolWide) {
+            // Get actual school name
+            const schoolName = currentUser?.schoolName || 'School';
+            selections.push(`All Schools (${schoolName})`);
+            
+            // Get count of all users in school
+            const allUsersQuery = query(
+                collection(db, "users"),
+                where("schoolName", "==", currentUser.schoolName),
+                where("isActive", "==", true)
+            );
+            const allUsersSnap = await getDocs(allUsersQuery);
+            totalRecipients = allUsersSnap.size;
         } else {
-            selections.push(`${broadcastState.selectedRecipients.roles.length} Role(s)`);
+            // 2. Role selections with counts
+            if (broadcastState.selectedRecipients.roles.length > 0) {
+                const roleQuery = query(
+                    collection(db, "users"),
+                    where("schoolName", "==", currentUser.schoolName),
+                    where("role", "in", broadcastState.selectedRecipients.roles),
+                    where("isActive", "==", true)
+                );
+                const roleSnap = await getDocs(roleQuery);
+                const roleCount = roleSnap.size;
+                
+                if (broadcastState.selectedRecipients.roles.length === 4) {
+                    selections.push(`All Roles (${roleCount} users)`);
+                } else {
+                    const roleNames = broadcastState.selectedRecipients.roles.map(r => 
+                        r.charAt(0).toUpperCase() + r.slice(1)
+                    );
+                    selections.push(`${roleNames.join(', ')} (${roleCount} users)`);
+                }
+                totalRecipients += roleCount;
+            }
+            
+            // 3. Class selections with counts
+            if (broadcastState.selectedRecipients.classes.length > 0) {
+                let classCount = 0;
+                const classDetails = [];
+                
+                for (const className of broadcastState.selectedRecipients.classes) {
+                    // Count students in this class
+                    const studentsQuery = query(
+                        collection(db, "users"),
+                        where("schoolName", "==", currentUser.schoolName),
+                        where("role", "==", "student"),
+                        where("className", "array-contains", className),
+                        where("isActive", "==", true)
+                    );
+                    const studentsSnap = await getDocs(studentsQuery);
+                    const studentCount = studentsSnap.size;
+                    
+                    // Count teachers for this class
+                    const teachersQuery = query(
+                        collection(db, "users"),
+                        where("schoolName", "==", currentUser.schoolName),
+                        where("role", "==", "teacher"),
+                        where("className", "array-contains", className),
+                        where("isActive", "==", true)
+                    );
+                    const teachersSnap = await getDocs(teachersQuery);
+                    const teacherCount = teachersSnap.size;
+                    
+                    const totalInClass = studentCount + teacherCount;
+                    classCount += totalInClass;
+                    classDetails.push(`${className} (${totalInClass})`);
+                }
+                
+                if (broadcastState.selectedRecipients.classes.length === broadcastState.availableClasses.length) {
+                    selections.push(`All Classes (${classCount} users)`);
+                } else {
+                    selections.push(`${classDetails.join(', ')}`);
+                }
+                totalRecipients += classCount;
+            }
         }
-    }
-    
-    if (broadcastState.selectedRecipients.classes.length > 0) {
-        if (broadcastState.selectedRecipients.classes.length === broadcastState.availableClasses.length) {
-            selections.push('All Classes');
+        
+        const totalSelections = selections.length;
+        count.textContent = totalRecipients; // Show actual count instead of selection count
+        
+        if (totalSelections === 0) {
+            summary.innerHTML = '<span style="color: var(--text-muted)">No recipients selected</span>';
         } else {
-            selections.push(`${broadcastState.selectedRecipients.classes.length} Class(es)`);
+            summary.innerHTML = `
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    ${selections.map(selection => 
+                        `<div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="color: var(--primary); font-weight: 500;">•</span>
+                            <span>${selection}</span>
+                        </div>`
+                    ).join('')}
+                    ${totalRecipients > 0 ? 
+                        `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);">
+                            <strong>Total: ${totalRecipients} recipients</strong>
+                        </div>` : ''
+                    }
+                </div>
+            `;
         }
-    }
-    
-    const totalSelections = selections.length;
-    count.textContent = totalSelections;
-    
-    if (totalSelections === 0) {
-        summary.textContent = 'No recipients selected';
-        summary.style.color = 'var(--text-muted)';
-    } else {
-        summary.textContent = selections.join(', ');
-        summary.style.color = 'var(--text-primary)';
+        
+        // Store total recipients for later use
+        broadcastState.selectedRecipients.totalCount = totalRecipients;
+        
+    } catch (error) {
+        console.error("Error updating recipient summary:", error);
+        summary.innerHTML = '<span style="color: var(--error)">Error calculating recipients</span>';
+        count.textContent = '0';
     }
 }
 
@@ -2542,6 +2651,79 @@ async function getRecipientUserIds() {
     const recipientIds = new Set();
     
     try {
+        // === NEW: TEACHER SUBROLE RESTRICTION ===
+        // If teacher doesn't have subRole, they can't send broadcasts
+        if (currentUser.role === 'teacher' && !currentUser.subRole) {
+            console.log("Teacher missing subRole - cannot send broadcast");
+            return [];
+        }
+        
+        // === NEW: TEACHER-ONLY CLASSES ===
+        // If teacher, they can only send to their assigned classes
+        if (currentUser.role === 'teacher') {
+            const teacherClasses = currentUser.className || [];
+            
+            if (teacherClasses.length === 0) {
+                console.log("Teacher has no classes assigned");
+                return [];
+            }
+            
+            // Teacher can only send to specific recipients:
+            
+            // 1. Get students in teacher's classes
+            const studentsQuery = query(
+                collection(db, "users"),
+                where("schoolName", "==", currentUser.schoolName),
+                where("role", "==", "student"),
+                where("className", "array-contains-any", teacherClasses),
+                where("isActive", "==", true)
+            );
+            
+            const studentsSnap = await getDocs(studentsQuery);
+            studentsSnap.forEach(doc => {
+                recipientIds.add(doc.data().id);
+            });
+            
+            // 2. Get parents of these students
+            const studentIds = Array.from(recipientIds);
+            if (studentIds.length > 0) {
+                const parentsQuery = query(
+                    collection(db, "users"),
+                    where("schoolName", "==", currentUser.schoolName),
+                    where("role", "==", "parent"),
+                    where("childrenIds", "array-contains-any", studentIds),
+                    where("isActive", "==", true)
+                );
+                
+                const parentsSnap = await getDocs(parentsQuery);
+                parentsSnap.forEach(doc => {
+                    recipientIds.add(doc.data().id);
+                });
+            }
+            
+            // 3. Teachers can also send to other teachers teaching same classes
+            const teachersQuery = query(
+                collection(db, "users"),
+                where("schoolName", "==", currentUser.schoolName),
+                where("role", "==", "teacher"),
+                where("className", "array-contains-any", teacherClasses),
+                where("isActive", "==", true)
+            );
+            
+            const teachersSnap = await getDocs(teachersQuery);
+            teachersSnap.forEach(doc => {
+                const teacherData = doc.data();
+                // Don't add the sender themselves
+                if (teacherData.id !== currentUser.id) {
+                    recipientIds.add(teacherData.id);
+                }
+            });
+            
+            console.log(`Teacher sending to ${recipientIds.size} recipients from their ${teacherClasses.length} classes`);
+            return Array.from(recipientIds);
+        }
+        
+        // === EXISTING LOGIC FOR ADMIN & OTHER ROLES ===
         // If school-wide is selected, get all users in school
         if (broadcastState.selectedRecipients.schoolWide) {
             const allUsersQuery = query(
@@ -2555,17 +2737,60 @@ async function getRecipientUserIds() {
                 recipientIds.add(doc.data().id);
             });
             
+            console.log(`School-wide: ${recipientIds.size} recipients`);
             return Array.from(recipientIds);
         }
         
-        // Base query for school
+        // === NEW: BETTER PARENT FILTERING ===
+        // We need to properly handle parent filtering by children's classes
+        const needsParentClassFilter = broadcastState.selectedRecipients.classes.length > 0 && 
+                                      broadcastState.selectedRecipients.roles.includes('parent');
+        
+        if (needsParentClassFilter) {
+            // First get all students in selected classes
+            const studentsInClassesQuery = query(
+                collection(db, "users"),
+                where("schoolName", "==", currentUser.schoolName),
+                where("role", "==", "student"),
+                where("className", "array-contains-any", broadcastState.selectedRecipients.classes),
+                where("isActive", "==", true)
+            );
+            
+            const studentsSnap = await getDocs(studentsInClassesQuery);
+            const studentIds = [];
+            studentsSnap.forEach(doc => {
+                studentIds.push(doc.data().id);
+            });
+            
+            // Then get parents of these specific students
+            if (studentIds.length > 0) {
+                const parentsQuery = query(
+                    collection(db, "users"),
+                    where("schoolName", "==", currentUser.schoolName),
+                    where("role", "==", "parent"),
+                    where("childrenIds", "array-contains-any", studentIds),
+                    where("isActive", "==", true)
+                );
+                
+                const parentsSnap = await getDocs(parentsQuery);
+                parentsSnap.forEach(doc => {
+                    recipientIds.add(doc.data().id);
+                });
+            }
+            
+            // Remove 'parent' from roles since we've handled them
+            const otherRoles = broadcastState.selectedRecipients.roles.filter(r => r !== 'parent');
+            broadcastState.selectedRecipients.roles = otherRoles;
+        }
+        
+        // Base query for school (for non-parent users)
         let userQuery = query(
             collection(db, "users"),
             where("schoolName", "==", currentUser.schoolName),
             where("isActive", "==", true)
         );
         
-        // Add role filters if specified
+        // Add role filters if specified (excluding parents if already handled)
         if (broadcastState.selectedRecipients.roles.length > 0) {
             userQuery = query(userQuery, where("role", "in", broadcastState.selectedRecipients.roles));
         }
@@ -2600,29 +2825,30 @@ async function getRecipientUserIds() {
                         recipientIds.add(user.id);
                     }
                 }
-                // For parents, we need to check their children's classes
-                else if (user.role === 'parent' && user.childrenIds) {
-                    // This would require additional queries to check children's classes
-                    // For simplicity, we'll add all parents if classes are selected
-                    recipientIds.add(user.id);
-                }
                 // For admin, add if no role filter or if admin is in selected roles
                 else if (user.role === 'admin') {
                     recipientIds.add(user.id);
                 }
+                // Parents were already handled above
             });
         } else {
             // No class filter, add all matching users
             usersSnap.forEach(doc => {
-                recipientIds.add(doc.data().id);
+                const user = doc.data();
+                // Don't add parents if we already handled them separately
+                if (!needsParentClassFilter || user.role !== 'parent') {
+                    recipientIds.add(user.id);
+                }
             });
         }
         
+        console.log(`Final recipient count: ${recipientIds.size}`);
+        return Array.from(recipientIds);
+        
     } catch (error) {
         console.error("Error getting recipient IDs:", error);
+        return [];
     }
-    
-    return Array.from(recipientIds);
 }
 
 // Send broadcast announcement
@@ -2637,10 +2863,17 @@ async function sendBroadcast() {
         return;
     }
     
-    // Get recipient IDs
-    const recipientIds = await getRecipientUserIds();
+    // Check if teacher has subRole (NEW REQUIREMENT)
+    if (currentUser.role === 'teacher' && !currentUser.subRole) {
+        showToast("Teachers must have a subRole to send broadcasts");
+        return;
+    }
     
-    if (recipientIds.length === 0) {
+    // Get recipient IDs AND actual count
+    const recipientIds = await getRecipientUserIds();
+    const recipientCount = recipientIds.length;
+    
+    if (recipientCount === 0) {
         showToast("Please select at least one recipient");
         return;
     }
@@ -2650,44 +2883,43 @@ async function sendBroadcast() {
     sendBtn.textContent = 'Sending...';
     
     try {
-        // Create broadcast document
+        // Create broadcast document with CORRECT recipient count
         const broadcastData = {
             title: title,
             message: message,
             senderId: currentUser.id,
             senderName: currentUser.name,
             senderRole: currentUser.role,
+            senderSubRole: currentUser.subRole || null, // Store subRole
             schoolName: currentUser.schoolName,
             recipients: recipientIds,
+            recipientCount: recipientCount, // Store actual count
             readBy: [currentUser.id],
             isUrgent: isUrgent,
             isActive: true,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-            
-            senderCriteria: {
+            // Store selection criteria for sender view
+            selectionCriteria: {
                 schoolWide: broadcastState.selectedRecipients.schoolWide,
                 roles: broadcastState.selectedRecipients.roles,
                 classes: broadcastState.selectedRecipients.classes,
-                totalRecipients: recipientIds.length
+                totalRecipients: recipientCount // Use actual count
             }
         };
         
         // Save to Firestore
         const broadcastRef = await addDoc(collection(db, "broadcasts"), broadcastData);
         
-        showToast(`Broadcast sent to ${recipientIds.length} recipients`);
+        showToast(`Broadcast sent to ${recipientCount} recipients`);
         closeBroadcastModal();
         
         // Reload broadcasts
         await loadBroadcasts();
-
-        // Reload broadcasts IMMEDIATELY
-        await loadBroadcasts();
         
-        // Switch to broadcasts tab and show sent filter
+        // Switch to broadcasts tab
         filterChats('broadcasts', false);
-        filterBroadcasts('sent');
+        filterBroadcasts('sent', null);
         
     } catch (error) {
         console.error("Error sending broadcast:", error);
@@ -2710,64 +2942,52 @@ async function viewBroadcast(broadcastId) {
         // Update modal content
         document.getElementById('viewTitle').textContent = broadcast.title;
         document.getElementById('viewMessage').textContent = broadcast.message;
-        document.getElementById('viewSender').textContent = `From: ${broadcast.senderName} (${broadcast.senderRole})`;
+        document.getElementById('viewSender').textContent = `From: ${broadcast.senderName} (${broadcast.senderRole}${broadcast.senderSubRole ? ` - ${broadcast.senderSubRole}` : ''})`;
         document.getElementById('viewTime').textContent = formatBroadcastTime(broadcast.createdAt);
         
         // Determine if current user is the sender
         const isSender = broadcast.senderId === currentUser.id;
         
-        // GET RID OF RECIPIENTS SECTION FOR NON-SENDERS
+        // Update recipients section - ONLY FOR SENDER
         const recipientsElement = document.getElementById('viewRecipients');
         const recipientsContainer = recipientsElement.closest('.broadcast-recipients');
         
-        if (isSender) {
-            // SENDER sees detailed criteria
-            try {
-                // Fetch sender criteria from separate collection
-                const senderCriteriaRef = doc(db, "broadcastSenders", broadcast.senderCriteriaRef);
-                const senderCriteriaSnap = await getDoc(senderCriteriaRef);
-                
-                if (senderCriteriaSnap.exists()) {
-                    const senderData = senderCriteriaSnap.data();
-                    const criteria = [];
-                    
-                    if (senderData.selectionCriteria?.schoolWide) {
-                        criteria.push('Entire School');
-                    }
-                    if (senderData.selectionCriteria?.roles?.length > 0) {
-                        if (senderData.selectionCriteria.roles.length === 4) {
-                            criteria.push('All Roles');
-                        } else {
-                            criteria.push(senderData.selectionCriteria.roles.join(', '));
-                        }
-                    }
-                    if (senderData.selectionCriteria?.classes?.length > 0) {
-                        if (senderData.selectionCriteria.classes.length === senderData.selectionCriteria.availableClasses?.length) {
-                            criteria.push('All Classes');
-                        } else {
-                            criteria.push(senderData.selectionCriteria.classes.join(', '));
-                        }
-                    }
-                    
-                    // Show for sender only
-                    recipientsElement.innerHTML = `
-                        <div class="recipient-details">
-                            <div><strong>Sent to:</strong> ${criteria.join(' • ')}</div>
-                            <div class="recipient-count">Total recipients: ${senderData.recipientCount || broadcast.recipientInfo?.totalCount || 0}</div>
-                        </div>
-                    `;
-                    recipientsContainer.style.display = 'block';
-                } else {
-                    recipientsElement.textContent = `Sent to ${broadcast.recipientInfo?.totalCount || 0} recipients`;
-                    recipientsContainer.style.display = 'block';
-                }
-            } catch (error) {
-                console.error("Error fetching sender criteria:", error);
-                recipientsElement.textContent = `Sent to ${broadcast.recipientInfo?.totalCount || 0} recipients`;
-                recipientsContainer.style.display = 'block';
+        if (isSender && broadcast.selectionCriteria) {
+            // SENDER sees detailed criteria with CORRECT count
+            const criteria = [];
+            
+            if (broadcast.selectionCriteria.schoolWide) {
+                criteria.push(`All Schools (${broadcast.schoolName})`);
             }
+            
+            if (broadcast.selectionCriteria.roles?.length > 0) {
+                if (broadcast.selectionCriteria.roles.length === 4) {
+                    criteria.push('All Roles');
+                } else {
+                    const roleNames = broadcast.selectionCriteria.roles.map(r => 
+                        r.charAt(0).toUpperCase() + r.slice(1)
+                    );
+                    criteria.push(roleNames.join(', '));
+                }
+            }
+            
+            if (broadcast.selectionCriteria.classes?.length > 0) {
+                if (broadcast.selectionCriteria.classes.length === broadcast.selectionCriteria.availableClasses?.length) {
+                    criteria.push('All Classes');
+                } else {
+                    criteria.push(broadcast.selectionCriteria.classes.join(', '));
+                }
+            }
+            
+            recipientsElement.innerHTML = `
+                <div class="recipient-details">
+                    <div><strong>Sent to:</strong> ${criteria.join(' • ')}</div>
+                    <div class="recipient-count">Total recipients: ${broadcast.recipientCount || broadcast.selectionCriteria.totalRecipients || 0}</div>
+                </div>
+            `;
+            recipientsContainer.style.display = 'block';
         } else {
-            // RECIPIENT - COMPLETELY HIDE THE "SENT TO" SECTION
+            // RECIPIENT - HIDE THE SECTION
             recipientsContainer.style.display = 'none';
         }
         
