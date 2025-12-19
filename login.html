@@ -95,123 +95,127 @@
   </div>
 
   <!-- FIREBASE SCRIPT -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
-    import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+  import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
-    // 🔥 PASTE YOUR FIREBASE CONFIG HERE
-    const firebaseConfig = {
-        apiKey: "AIzaSyDfwf-ZG10StV86IHAIPt8cbN0hAWzqhBQ",
-        authDomain: "classess-chat.firebaseapp.com",
-        projectId: "classess-chat",
-        storageBucket: "classess-chat.firebasestorage.app",
-        messagingSenderId: "270993001152",
-        appId: "1:270993001152:web:77a56b95fa535fb492bb25",
-        measurementId: "G-VM2RGKG0SZ"
-    };
+  const firebaseConfig = {
+    apiKey: "AIzaSyDfwf-ZG10StV86IHAIPt8cbN0hAWzqhBQ",
+    authDomain: "classess-chat.firebaseapp.com",
+    projectId: "classess-chat",
+    storageBucket: "classess-chat.firebasestorage.app",
+    messagingSenderId: "270993001152",
+    appId: "1:270993001152:web:77a56b95fa535fb492bb25",
+    measurementId: "G-VM2RGKG0SZ"
+  };
 
-    // Initialize Firebase
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
 
-    // LOGIN FUNCTION
-    document.getElementById('loginForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      
-      const email = document.getElementById("email").value.trim().toLowerCase();
-      const password = document.getElementById("password").value;
+  // LOGIN FUNCTION
+  document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const email = document.getElementById("email").value.trim().toLowerCase();
+    const password = document.getElementById("password").value;
 
-      if (!email || !password) {
-        alert("Please enter email and password");
-        return;
-      }
+    if (!email || !password) {
+      alert("Please enter email and password");
+      return;
+    }
 
-      try {
-        // First authenticate with Firebase Auth
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        const user = userCredential.user;
-        console.log("✅ User authenticated:", user.email);
+    try {
+      // Authenticate with Firebase Auth
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      console.log("✅ User authenticated:", user.email);
 
-        // Then fetch user data from Firestore
-        const usersRef = collection(db, "users");
-        const q = query(usersRef, where("email", "==", email));
-        const querySnapshot = await getDocs(q);
+      // Fetch user data from Firestore
+      const usersRef = collection(db, "users");
+      const q = query(usersRef, where("email", "==", email));
+      const querySnapshot = await getDocs(q);
 
-        console.log("📊 Query snapshot empty?", querySnapshot.empty);
-        console.log("📊 Number of documents found:", querySnapshot.size);
-
-        if (!querySnapshot.empty) {
-          const userData = querySnapshot.docs[0].data();
-          console.log("✅ User data from Firestore:", userData);
-          console.log("✅ Name field value:", userData.name);
-          
-          // Store user info in localStorage
-          localStorage.setItem('userEmail', userData.email);
-          localStorage.setItem('userName', userData.name);
-          localStorage.setItem('userId', userData.id);
-          localStorage.setItem('userRole', userData.role);
-          localStorage.setItem('userPhone', userData.phone);
-
-          console.log("✅ Stored in localStorage - userName:", localStorage.getItem('userName'));
-          
-          // Redirect to chat page
-          window.location.href = "chat.html";
-        } else {
-          alert("❌ User profile not found in database. Please contact administrator.");
-          console.error("❌ No user document found for email:", email);
-          console.error("❌ Please verify the email in Firestore matches:", email);
-        }
-      } catch (error) {
-        console.error("❌ Login error:", error);
-        alert("Login failed: " + error.message);
-      }
-    });
-
-    // Replace the DOMContentLoaded listener in login.html with this:
-
-    // Check auth state on page load
-    window.addEventListener('DOMContentLoaded', async function() {
-      const userName = localStorage.getItem('userName');
-      console.log("🔍 Retrieved userName from localStorage:", userName);
-      
-      // Check Firebase auth state, not just localStorage
-      auth.onAuthStateChanged(async (user) => {
-        console.log("Firebase auth state changed. User:", user ? user.email : "No user");
+      if (!querySnapshot.empty) {
+        const userData = querySnapshot.docs[0].data();
+        console.log("✅ User data from Firestore:", userData);
         
-        if (user && window.location.pathname.includes('login.html')) {
-          console.log("✅ User is authenticated, redirecting to chat...");
-          
-          // Also make sure we have user data in Firestore
-          try {
-            const usersRef = collection(db, "users");
-            const q = query(usersRef, where("email", "==", user.email));
-            const querySnapshot = await getDocs(q);
-            
-            if (!querySnapshot.empty) {
-              // User exists in Firestore, redirect to chat
-              setTimeout(() => {
-                window.location.href = "chat.html";
-              }, 500);
-            } else {
-              console.log("⚠️ User authenticated but not in Firestore. Staying on login page.");
-              // Clear localStorage since Firestore data is missing
-              localStorage.clear();
-            }
-          } catch (error) {
-            console.error("Error checking Firestore:", error);
-          }
-        } else if (!user) {
-          console.log("ℹ️ No authenticated user, staying on login page");
-          // Ensure localStorage is clear if no auth
-          if (!userName) {
-            localStorage.clear();
-          }
+        // Store user info in localStorage
+        localStorage.setItem('userEmail', userData.email);
+        localStorage.setItem('userName', userData.name);
+        localStorage.setItem('userId', userData.id);
+        localStorage.setItem('userRole', userData.role);
+        localStorage.setItem('userPhone', userData.phone);
+        localStorage.setItem('userClass', userData.class || '');
+        localStorage.setItem('userSection', userData.section || '');
+
+        console.log("✅ User role:", userData.role);
+        
+        // Redirect based on role
+        if (userData.role === 'admin') {
+          console.log("🛡️ Admin detected, redirecting to analytics dashboard");
+          window.location.href = "./admin/analytics.html";
+        } else {
+          console.log("👤 Regular user, redirecting to chat");
+          window.location.href = "chat.html";
         }
-      });
+      } else {
+        alert("❌ User profile not found in database.");
+        console.error("❌ No user document found for email:", email);
+      }
+    } catch (error) {
+      console.error("❌ Login error:", error);
+      alert("Login failed: " + error.message);
+    }
+  });
+
+  // Check auth state on page load
+  window.addEventListener('DOMContentLoaded', async function() {
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        // User is logged in, check their role and redirect accordingly
+        try {
+          const usersRef = collection(db, "users");
+          const q = query(usersRef, where("email", "==", user.email));
+          const querySnapshot = await getDocs(q);
+          
+          if (!querySnapshot.empty) {
+            const userData = querySnapshot.docs[0].data();
+            
+            // Store user info
+            localStorage.setItem('userEmail', userData.email);
+            localStorage.setItem('userName', userData.name);
+            localStorage.setItem('userId', userData.id);
+            localStorage.setItem('userRole', userData.role);
+            
+            console.log("🔄 Auto-redirecting authenticated user");
+            
+            // Redirect based on role
+            if (userData.role === 'admin') {
+              if (!window.location.pathname.includes('./admin/analytics.html')) {
+                window.location.href = "./admin/analytics.html";
+              }
+            } else {
+              if (!window.location.pathname.includes('chat.html')) {
+                window.location.href = "chat.html";
+              }
+            }
+          }
+        } catch (error) {
+          console.error("Error checking user role:", error);
+        }
+      } else {
+        console.log("ℹ️ No authenticated user");
+        // Clear localStorage if on login page
+        if (!window.location.pathname.includes('login.html')) {
+          localStorage.clear();
+        }
+      }
     });
-  </script>
+  });
+</script>
 
 </body>
 </html>

@@ -1,0 +1,120 @@
+1. COLLECTIONS STRUCTURE
+schools Collection
+javascript
+{
+  schoolId: "SCH001",
+  schoolName: "School Name",
+  address: "School Address",
+  contactEmail: "contact@school.com",
+  contactPhone: "+1234567890",
+  principalId: "T3001", // Principal's user ID
+  isActive: true,
+  createdAt: timestamp,
+  updatedAt: timestamp
+}
+classes Collection
+javascript
+{
+  classId: "CLS001",
+  className: "Class 10A",
+  schoolId: "SCH001",
+  classTeacherId: "T3001", // Teacher in charge
+  studentIds: ["224me1001", "224me1002"], // Array of student IDs
+  subjectIds: ["SUB001", "SUB002"], // Array of subject IDs
+  academicYear: "2025-2026",
+  isActive: true,
+  createdAt: timestamp,
+  updatedAt: timestamp
+}
+users Collection
+javascript
+{
+  id: "224me1001", // Unique user ID
+  email: "riya@student.com",
+  name: "Riya Singh",
+  role: "student", // student, teacher, parent, admin
+  schoolName: "SCH001",
+  className: ["Class 10A"], // Array for students/teachers
+  childrenIds: [], // For parents
+  parentIds: [], // For students
+  isActive: true,
+  profilePicture: "url/to/image",
+  phoneNumber: "+1234567890",
+  createdAt: timestamp,
+  updatedAt: timestamp
+}
+chats Collection (Root Level)
+javascript
+{
+  chatId: "224me1001_224me1002", // Generated: sorted(user1_id, user2_id)
+  chatType: "direct", // direct, group, broadcast
+  chatName: "Riya Singh", // Display name
+  participants: ["224me1001", "224me1002"],
+  schoolId: "SCH001",
+  createdBy: "224me1001",
+  
+  // Group-specific fields (only for group chats)
+  groupAdmins: ["224me1001"], // Array of admin user IDs
+  memberCount: 2,
+  groupDescription: "Optional description",
+  
+  // Chat metadata
+  isArchived: false,
+  lastMessage: "hy", // Last message preview
+  lastMessageAt: timestamp,
+  createdAt: timestamp,
+  updatedAt: timestamp
+}
+broadcasts Collection
+javascript
+{
+  broadcastId: "BRC001",
+  title: "Exam Schedule Update",
+  content: "Exams will start from Monday...",
+  senderId: "T3001",
+  senderRole: "teacher",
+  schoolId: "SCH001",
+  targetRoles: ["student", "parent"], // Who should receive
+  targetClasses: ["Class 10A"], // Specific classes
+  attachments: [], // Array of attachment objects
+  sentAt: timestamp,
+  readBy: ["224me1001"], // Array of user IDs who read
+  totalRecipients: 50,
+  isActive: true,
+  createdAt: timestamp
+}
+2. SUBCOLLECTIONS STRUCTURE
+chats/{chatId}/messages Subcollection
+javascript
+{
+  messageId: "2cmVT2OrEBEmSWMjOhyg", // Auto-generated
+  chatId: "224me1001_224me1002", // Parent chat reference
+  text: "ihbgvfc",
+  senderId: "224me1001",
+  senderRole: "student",
+  receiverIds: ["224me1002"], // Array of receiver IDs
+  
+  // Attachment support
+  attachments: [
+    {
+      fileName: "photo.png",
+      fileType: "image/png",
+      fileSize: 1024, // in bytes
+      downloadURL: "https://storage.url/attachments/...",
+      storagePath: "attachments/chatId/filename",
+      uploadedAt: timestamp
+    }
+  ],
+  
+  // Message metadata
+  messageType: "text", // text, attachment, system
+  schoolId: "SCH001",
+  readBy: ["224me1001"], // Array of user IDs who read
+  isDeleted: false,
+  deletedBy: null,
+  deletedAt: null,
+  
+  // Timestamps
+  createdAt: timestamp,
+  timestamp: "2025-12-19T04:37:22.244Z" // ISO string
+}
