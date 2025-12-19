@@ -44,9 +44,9 @@
                         <span>📢</span> Create Broadcast
                     </button>
                     <div class="broadcast-filters hidden" id="broadcastFilters">
-                        <button class="broadcast-filter-btn active" onclick="filterBroadcasts('all', event)">All</button>
+                        <!-- <button class="broadcast-filter-btn active" onclick="filterBroadcasts('all', event)">All</button>
                         <button class="broadcast-filter-btn" onclick="filterBroadcasts('unread', event)">Unread</button>
-                        <button class="broadcast-filter-btn" onclick="filterBroadcasts('sent', event)">Sent by Me</button>
+                        <button class="broadcast-filter-btn" onclick="filterBroadcasts('sent', event)">Sent by Me</button> -->
                     </div>
                 </div>
                 <button class="icon-btn" onclick="openGroupCreateModal()" title="Create Group" style="margin-left: auto;">
@@ -508,7 +508,8 @@
                 <div class="broadcast-title" id="viewTitle"></div>
                 <div class="broadcast-message" id="viewMessage"></div>
                 
-                <div class="broadcast-recipients">
+                <!-- Recipients section - will be hidden for non-senders -->
+                <div class="broadcast-recipients" id="recipientsContainer">
                     <div class="recipients-label">Sent To:</div>
                     <div class="recipients-list" id="viewRecipients"></div>
                 </div>

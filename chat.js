@@ -2659,16 +2659,17 @@ async function sendBroadcast() {
             senderRole: currentUser.role,
             schoolName: currentUser.schoolName,
             recipients: recipientIds,
-            readBy: [currentUser.id], // Sender has read it
+            readBy: [currentUser.id],
             isUrgent: isUrgent,
             isActive: true,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-            // Store selection criteria for display
-            selectionCriteria: {
+            
+            senderCriteria: {
                 schoolWide: broadcastState.selectedRecipients.schoolWide,
                 roles: broadcastState.selectedRecipients.roles,
-                classes: broadcastState.selectedRecipients.classes
+                classes: broadcastState.selectedRecipients.classes,
+                totalRecipients: recipientIds.length
             }
         };
         
@@ -2712,20 +2713,62 @@ async function viewBroadcast(broadcastId) {
         document.getElementById('viewSender').textContent = `From: ${broadcast.senderName} (${broadcast.senderRole})`;
         document.getElementById('viewTime').textContent = formatBroadcastTime(broadcast.createdAt);
         
-        // Update recipients
+        // Determine if current user is the sender
+        const isSender = broadcast.senderId === currentUser.id;
+        
+        // GET RID OF RECIPIENTS SECTION FOR NON-SENDERS
         const recipientsElement = document.getElementById('viewRecipients');
-        if (broadcast.selectionCriteria) {
-            const criteria = [];
-            if (broadcast.selectionCriteria.schoolWide) criteria.push('Entire School');
-            if (broadcast.selectionCriteria.roles?.length > 0) {
-                criteria.push(broadcast.selectionCriteria.roles.join(', '));
+        const recipientsContainer = recipientsElement.closest('.broadcast-recipients');
+        
+        if (isSender) {
+            // SENDER sees detailed criteria
+            try {
+                // Fetch sender criteria from separate collection
+                const senderCriteriaRef = doc(db, "broadcastSenders", broadcast.senderCriteriaRef);
+                const senderCriteriaSnap = await getDoc(senderCriteriaRef);
+                
+                if (senderCriteriaSnap.exists()) {
+                    const senderData = senderCriteriaSnap.data();
+                    const criteria = [];
+                    
+                    if (senderData.selectionCriteria?.schoolWide) {
+                        criteria.push('Entire School');
+                    }
+                    if (senderData.selectionCriteria?.roles?.length > 0) {
+                        if (senderData.selectionCriteria.roles.length === 4) {
+                            criteria.push('All Roles');
+                        } else {
+                            criteria.push(senderData.selectionCriteria.roles.join(', '));
+                        }
+                    }
+                    if (senderData.selectionCriteria?.classes?.length > 0) {
+                        if (senderData.selectionCriteria.classes.length === senderData.selectionCriteria.availableClasses?.length) {
+                            criteria.push('All Classes');
+                        } else {
+                            criteria.push(senderData.selectionCriteria.classes.join(', '));
+                        }
+                    }
+                    
+                    // Show for sender only
+                    recipientsElement.innerHTML = `
+                        <div class="recipient-details">
+                            <div><strong>Sent to:</strong> ${criteria.join(' • ')}</div>
+                            <div class="recipient-count">Total recipients: ${senderData.recipientCount || broadcast.recipientInfo?.totalCount || 0}</div>
+                        </div>
+                    `;
+                    recipientsContainer.style.display = 'block';
+                } else {
+                    recipientsElement.textContent = `Sent to ${broadcast.recipientInfo?.totalCount || 0} recipients`;
+                    recipientsContainer.style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Error fetching sender criteria:", error);
+                recipientsElement.textContent = `Sent to ${broadcast.recipientInfo?.totalCount || 0} recipients`;
+                recipientsContainer.style.display = 'block';
             }
-            if (broadcast.selectionCriteria.classes?.length > 0) {
-                criteria.push(broadcast.selectionCriteria.classes.join(', '));
-            }
-            recipientsElement.textContent = criteria.join(' • ');
         } else {
-            recipientsElement.textContent = `${broadcast.recipients?.length || 0} recipients`;
+            // RECIPIENT - COMPLETELY HIDE THE "SENT TO" SECTION
+            recipientsContainer.style.display = 'none';
         }
         
         // Update urgent status
@@ -2748,8 +2791,9 @@ async function viewBroadcast(broadcastId) {
             readStatus.innerHTML = '<span class="unread-tag">● Unread</span>';
         }
         
-        // Store current broadcast ID
+        // Store current broadcast ID and sender status
         broadcastState.currentBroadcastId = broadcastId;
+        broadcastState.currentBroadcastIsSender = isSender;
         
         modal.classList.add('active');
         
