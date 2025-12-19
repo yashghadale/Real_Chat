@@ -11,11 +11,11 @@
             --bg-secondary: #FFFFFF;
             --bg-tertiary: #FFF0E6;
             --bg-hover: #FFE5D4;
-            --bg-message-sent: #FFE4D1;
-            --bg-message-received: #FFF0E6;
+            --bg-message-sent: #f88125;
+            --bg-message-received: #ffff;
             --text-primary: #2D3142;
             --text-secondary: #6B7089;
-            --text-muted: #9BA3B0;
+            --text-muted: #040405;
             --border: rgba(255, 140, 66, 0.15);
             --shadow: rgba(255, 140, 66, 0.15);
             --gradient-1: linear-gradient(135deg, #fa7c1c 0%, #FF8C42 100%);
@@ -519,18 +519,10 @@
         text-align: right;
         }
 
-        .message-avatar {
-            width: 36px;
-            height: 36px;
-            min-width: 36px;
-            border-radius: 10px;
-            flex-shrink: 0;
-            align-self: flex-end;
-        }
+       
+        
 
-        .message.sent .message-avatar {
-            display: none;
-        }
+
 
         .message-content-wrapper {
             max-width: 70%;
@@ -2058,7 +2050,398 @@
         font-size: 13px;
         }
 
-        /* Attachment Styles */
+
+
+/* ==================== MESSAGE LAYOUT - RESPONSIVE ==================== */
+
+/* Base message container */
+.message {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: flex-start;
+    max-width: 100%;
+    word-break: break-word;
+}
+
+/* Avatar styling - responsive */
+.message-avatar {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    align-self: flex-start; /* Align to top of message */
+}
+
+/* Avatar text/initials */
+.avatar-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+/* Remove "You" text from sent avatar */
+
+
+/* Message content wrapper */
+.message-content-wrapper {
+    max-width: 85%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Message bubble */
+.message-bubble {
+    padding: 10px 16px;
+    border-radius: 18px;
+    word-break: break-word;
+    line-height: 1.4;
+    box-shadow: 0 2px 8px rgba(255, 140, 66, 0.1);
+    max-width: 100%;
+}
+
+/* Message text */
+.message-text {
+    font-size: 15px;
+    line-height: 1.5;
+    color: inherit;
+}
+
+/* Sent messages */
+.message.sent {
+    flex-direction: row;
+    justify-content: flex-start;
+}
+
+.message.sent .message-content-wrapper {
+    order: 1;
+    margin-right: 8px;
+    align-items: flex-end;
+}
+
+.message.sent .message-avatar {
+    order: 2;
+}
+
+.message.sent .message-bubble {
+    background: var(--bg-message-sent);
+    color: white;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 4px;
+}
+
+/* Received messages */
+.message.received .message-avatar {
+    order: 1;
+}
+
+.message.received .message-content-wrapper {
+    order: 2;
+    margin-left: 8px;
+    align-items: flex-start;
+}
+
+.message.received .message-bubble {
+    background: var(--bg-message-received);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 140, 66, 0.1);
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 16px;
+}
+
+/* Message meta (time, status) */
+.message-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    padding: 0 4px;
+}
+
+.message-status {
+    color: #34c759;
+    font-size: 11px;
+}
+
+/* Sender name for group chats */
+.message-sender {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 2px;
+    font-weight: 500;
+}
+
+/* ==================== RESPONSIVE ADJUSTMENTS ==================== */
+
+/* Tablet (768px and below) */
+@media (max-width: 768px) {
+    .message {
+        gap: 6px;
+    }
+    
+    .message-avatar {
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+        font-size: 12px;
+    }
+    
+    .avatar-initials {
+        font-size: 12px;
+    }
+    
+    .message-bubble {
+        padding: 8px 14px;
+        border-radius: 16px;
+    }
+    
+    .message-text {
+        font-size: 14px;
+    }
+    
+    .message-content-wrapper {
+        max-width: 80%;
+    }
+    
+    .message.sent .message-content-wrapper {
+        margin-right: 6px;
+    }
+    
+    .message.received .message-content-wrapper {
+        margin-left: 6px;
+    }
+    
+    .message-meta {
+        font-size: 10px;
+    }
+}
+
+/* Mobile (480px and below) */
+@media (max-width: 480px) {
+    .message {
+        gap: 4px;
+        margin-bottom: 6px;
+    }
+    
+    .message-avatar {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        font-size: 11px;
+    }
+    
+    .avatar-initials {
+        font-size: 11px;
+    }
+    
+    .message-bubble {
+        padding: 6px 12px;
+        border-radius: 14px;
+    }
+    
+    .message-text {
+        font-size: 13px;
+        line-height: 1.4;
+    }
+    
+    .message-content-wrapper {
+        max-width: 75%;
+    }
+    
+    .message.sent .message-content-wrapper {
+        margin-right: 4px;
+    }
+    
+    .message.received .message-content-wrapper {
+        margin-left: 4px;
+    }
+    
+    .message-meta {
+        font-size: 9px;
+        gap: 4px;
+    }
+    
+    .message-sender {
+        font-size: 11px;
+    }
+}
+
+/* Small Mobile (360px and below) */
+@media (max-width: 360px) {
+    .message-avatar {
+        width: 24px;
+        height: 24px;
+        min-width: 24px;
+        font-size: 10px;
+    }
+    
+    .avatar-initials {
+        font-size: 10px;
+    }
+    
+    .message-bubble {
+        padding: 5px 10px;
+        border-radius: 12px;
+    }
+    
+    .message-text {
+        font-size: 12px;
+    }
+    
+    .message-content-wrapper {
+        max-width: 70%;
+    }
+}
+
+/* Landscape orientation adjustments */
+@media (max-height: 600px) and (orientation: landscape) {
+    .message {
+        margin-bottom: 4px;
+    }
+    
+    .message-avatar {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+    }
+    
+    .message-bubble {
+        padding: 6px 12px;
+    }
+    
+    .message-text {
+        font-size: 13px;
+    }
+}
+
+/* High DPI screens (Retina) */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    .message-bubble {
+        box-shadow: 0 1px 4px rgba(255, 140, 66, 0.1);
+    }
+}
+
+/* Dark mode support (optional) */
+@media (prefers-color-scheme: dark) {
+    .message.received .message-bubble {
+        background: #2a2a2a;
+        color: #ffffff;
+        border-color: #444;
+    }
+    
+    .message-bubble {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+}
+
+/* Accessibility: Larger text for visually impaired */
+@media (prefers-reduced-motion: reduce) {
+    .message {
+        animation: none;
+    }
+}
+
+/* Print styles */
+@media print {
+    .message-avatar {
+        border: 1px solid #ccc;
+        background: #f0f0f0 !important;
+        color: #333 !important;
+    }
+    
+    .message-bubble {
+        box-shadow: none;
+        border: 1px solid #ddd;
+    }
+}
+
+/* Fix for iOS Safari */
+@supports (-webkit-touch-callout: none) {
+    .message-bubble {
+        -webkit-touch-callout: default;
+    }
+}
+
+/* Fix for Firefox */
+@-moz-document url-prefix() {
+    .message-bubble {
+        box-shadow: 0 2px 6px rgba(255, 140, 66, 0.1);
+    }
+}
+
+/* Ensure messages don't overflow container */
+.messages-container {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    hyphens: auto;
+}
+
+/* Group messages optimization */
+.message.received + .message.received .message-avatar {
+    visibility: hidden;
+}
+
+.message.received + .message.received .message-content-wrapper {
+    margin-left: 40px; /* Avatar width + gap */
+}
+
+/* Adjust for group message sender names */
+.message[data-sender-id] + .message[data-sender-id] .message-sender {
+    display: none;
+}
+
+/* Remove the content: none; line and use this instead */
+.message.sent .message-avatar::before {
+    content: "You";
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+}
+
+/* Make sure the avatar has position: relative */
+.message-avatar {
+    position: relative; /* Add this */
+    width: 40px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+/* Hide the initials when showing "You" text */
+.message.sent .avatar-initials {
+    display: none; /* Hide initials for sent messages */
+}
+
+/* Attachment Styles */
         .message-attachments {
         margin-top: 8px;
         display: flex;

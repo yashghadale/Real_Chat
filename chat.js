@@ -166,12 +166,6 @@ async function loadVisibleUsers() {
     
     const allSnaps = await Promise.all(userQueries.map(q => getDocs(q)));
     
-    // Debug each snapshot
-    allSnaps.forEach((snap, index) => {
-      snap.docs.forEach(doc => {
-      });
-    });
-    
     conversations = processMultipleSnapshots(allSnaps);
     conversations.sort((a, b) => a.name.localeCompare(b.name));
     
@@ -338,11 +332,6 @@ async function getParentQueries() {
 }
 
 // ==================== HELPER FUNCTIONS ====================
-function processUsers(snap) {
-  return snap.docs
-    .filter(d => d.data().id !== currentUser.id)
-    .map(d => createConversationObject(d.data()));
-}
 
 function processMultipleSnapshots(snapshots) {
   const uniqueUsers = new Map();
@@ -508,40 +497,72 @@ function updateSelectedParticipantsUI() {
 }
 
 function searchGroupParticipants(query) {
-  const searchTerm = query.toLowerCase();
-  const container = document.getElementById('participantsList');
-  
-  if (!container) return;
-  
-  const filteredParticipants = query ? 
-    groupParticipants.filter(p => 
-      p.name.toLowerCase().includes(searchTerm) || 
-      p.role.toLowerCase().includes(searchTerm)
-    ) : 
-    groupParticipants;
-  
-  container.innerHTML = filteredParticipants.map(participant => {
-    const isSelected = selectedGroupParticipants.has(participant.id);
+  try {
+    const searchTerm = query.toLowerCase();
+    const container = document.getElementById('participantsList');
     
-    return `
-      <div class="participant-item ${isSelected ? 'selected' : ''}" 
-           onclick="toggleParticipantSelection('${participant.id}')">
-        <div class="participant-info">
-          <div class="participant-avatar ${participant.gradient}">
-            <div class="avatar-initials" style="font-size: 12px;">${participant.initials}</div>
+    if (!container) {
+      console.warn("Participants list container not found");
+      return;
+    }
+    
+    const filteredParticipants = query ? 
+      groupParticipants.filter(p => 
+        (p.name && p.name.toLowerCase().includes(searchTerm)) || 
+        (p.role && p.role.toLowerCase().includes(searchTerm))
+      ) : 
+      groupParticipants;
+    
+    container.innerHTML = filteredParticipants.map(participant => {
+      const isSelected = selectedGroupParticipants.has(participant.id);
+      const safeId = participant.id.replace(/'/g, "\\'");
+      
+      return `
+        <div class="participant-item ${isSelected ? 'selected' : ''}" 
+             data-user-id="${safeId}">
+          <div class="participant-info">
+            <div class="participant-avatar ${participant.gradient || 'gradient-1'}">
+              <div class="avatar-initials" style="font-size: 12px;">
+                ${participant.initials || '??'}
+              </div>
+            </div>
+            <div class="participant-details">
+              <div class="participant-name">${participant.name || 'Unknown'}</div>
+              <div class="participant-role">${participant.role || 'User'}</div>
+            </div>
           </div>
-          <div class="participant-details">
-            <div class="participant-name">${participant.name}</div>
-            <div class="participant-role">${participant.role}</div>
+          <div class="participant-checkbox ${isSelected ? 'checked' : ''}">
+            ${isSelected ? '✓' : ''}
           </div>
         </div>
-        <div class="participant-checkbox ${isSelected ? 'checked' : ''}">
-          ${isSelected ? '✓' : ''}
-        </div>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('');
+  } catch (error) {
+    console.error("Error in searchGroupParticipants:", error);
+  }
 }
+
+// ==================== EVENT DELEGATION SETUP ====================
+function setupEventDelegation() {
+  // Participants list click delegation
+  document.getElementById('participantsList')?.addEventListener('click', (e) => {
+    const participantItem = e.target.closest('.participant-item');
+    if (participantItem) {
+      const userId = participantItem.dataset.userId;
+      if (userId) toggleParticipantSelection(userId);
+    }
+  });
+
+  // Conversations click delegation
+  document.getElementById('conversations')?.addEventListener('click', (e) => {
+    const conversationItem = e.target.closest('.conversation-item');
+    if (conversationItem) {
+      const chatId = conversationItem.dataset.chatId;
+      if (chatId) selectConversation(chatId);
+    }
+  });
+}
+
 
 function updateCreateButtonState() {
   const groupName = document.getElementById('groupNameInput')?.value.trim();
@@ -890,6 +911,15 @@ function loadMessages(chatId) {
   state.currentChatUnsubscribe = onSnapshot(q, (snap) => {
     console.log("Messages snapshot received, doc count:", snap.docs.length);
     
+    // Get other user ID for personal chats
+    const isPersonalChat = !chatId.startsWith('group_');
+    let otherUserIdForChat = null;
+    
+    if (isPersonalChat && currentUser) {
+      const [id1, id2] = chatId.split("_");
+      otherUserIdForChat = id1 === currentUser.id ? id2 : id1;
+    }
+    
     // Group messages by date
     const messagesByDate = new Map();
     currentMessages = [];
@@ -928,7 +958,10 @@ function loadMessages(chatId) {
         formattedDate: formattedDate,
         senderId: m.senderId,
         rawDate: messageDate,
-        attachments: m.attachments || [] // ADD THIS LINE
+        readBy: m.readBy || [],
+        // FIX: Use the calculated otherUserIdForChat instead of undefined otherUserId
+        isRead: isPersonalChat ? (m.readBy || []).includes(otherUserIdForChat) : false,
+        attachments: m.attachments || [] 
       };
       
       // Group by date
@@ -992,23 +1025,6 @@ function formatMessageDate(date) {
   }
 }
 
-// Helper function to check if date is today
-function isToday(date) {
-  const today = new Date();
-  return date.getDate() === today.getDate() &&
-         date.getMonth() === today.getMonth() &&
-         date.getFullYear() === today.getFullYear();
-}
-
-// Helper function to check if date is yesterday
-function isYesterday(date) {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  return date.getDate() === yesterday.getDate() &&
-         date.getMonth() === yesterday.getMonth() &&
-         date.getFullYear() === yesterday.getFullYear();
-}
-
 // Helper function to format time with AM/PM
 function formatTime(date) {
   return date.toLocaleTimeString('en-US', {
@@ -1034,6 +1050,12 @@ async function sendMessage() {
   console.log("Current chat ID:", state.currentChatId);
   console.log("Current user:", currentUser);
   console.log("Current user ID:", currentUser?.id);
+
+  if (!currentUser || !currentUser.id) {
+    console.log("ERROR: User not authenticated");
+    showToast("Please log in again");
+    return;
+  }
 
   const chatExists = await verifyChatExists(state.currentChatId);
   if (!chatExists) {
@@ -1206,6 +1228,17 @@ function updateConversationLastMessage(chatId, message) {
 
 async function verifyChatExists(chatId) {
   try {
+    // Validate inputs
+    if (!chatId || typeof chatId !== 'string' || chatId.trim() === '') {
+      console.error('Invalid chatId:', chatId);
+      return false;
+    }
+    
+    if (!currentUser || !currentUser.id) {
+      console.error('Current user not authenticated');
+      return false;
+    }
+    
     const chatRef = doc(db, "chats", chatId);
     const chatSnap = await getDoc(chatRef);
     
@@ -1217,7 +1250,12 @@ async function verifyChatExists(chatId) {
     const chatData = chatSnap.data();
     
     // Verify current user is a participant
-    if (!chatData.participants || !chatData.participants.includes(currentUser.id)) {
+    if (!chatData.participants || !Array.isArray(chatData.participants)) {
+      console.error(`Chat ${chatId} has no participants array`);
+      return false;
+    }
+    
+    if (!chatData.participants.includes(currentUser.id)) {
       console.error(`User ${currentUser.id} is not a participant in chat ${chatId}`);
       return false;
     }
@@ -1242,15 +1280,20 @@ async function handleFileSelect(event) {
   // Store files for sending
   selectedFiles = files;
   
-  // Show preview or send immediately
-  if (files.length === 1 && files[0].type.startsWith('image/')) {
-    previewImageFile(files[0]);
-  } else {
-    await sendFilesAsMessage(files);
+  try {
+    // Show preview or send immediately
+    if (files.length === 1 && files[0].type.startsWith('image/')) {
+      await previewImageFile(files[0]);
+    } else {
+      await sendFilesAsMessage(files);
+    }
+  } catch (error) {
+    console.error("Error handling files:", error);
+    selectedFiles = []; // Clear on error
+  } finally {
+    // Always clear the input
+    event.target.value = '';
   }
-  
-  // Clear the input
-  event.target.value = '';
 }
 
 window.handleFileSelect = handleFileSelect;
@@ -1385,17 +1428,15 @@ async function sendFilesAsMessage(files) {
   }
 }
 
-window.sendFilesAsMessage = sendFilesAsMessage;
+
 // Update the existing handleFileSelect function reference
-window.handleFileSelect = handleFileSelect;
+
 
 // ==================== UI RENDERING FUNCTIONS ====================
 function renderConversations() {
   const container = document.getElementById('conversations');
   if (!container) return;
 
-  // We need to load group conversations from Firestore
-  // For now, we'll filter based on chatType
   const filtered = conversations.filter(conv => {
     switch (state.currentFilter) {
       case 'all': return true;
@@ -1409,10 +1450,11 @@ function renderConversations() {
   container.innerHTML = filtered.map(conv => {
     const isGroup = conv.type === 'group';
     const groupIndicator = isGroup ? '<span class="group-admin-badge">Group</span>' : '';
+    const safeId = conv.id.replace(/'/g, "\\'");
     
     return `
-      <div class="conversation-item ${conv.id === getOtherUserIdFromChat() ? 'active' : ''}" 
-           onclick="selectConversation('${conv.id}')"
+      <div class="conversation-item" 
+           data-chat-id="${safeId}"
            data-type="${conv.type}"
            data-role="${conv.role}">
         <div class="avatar ${isGroup ? 'gradient-2' : conv.gradient}">
@@ -1521,7 +1563,11 @@ function renderMessages() {
     }) : msg.time;
 
     const hasAttachments = msg.attachments && Array.isArray(msg.attachments) && msg.attachments.length > 0;
-  
+    
+    // Calculate status icon for sent messages
+    const statusIcon = !isReceived && msg.readBy?.length > 1 ? '✓✓' : '✓';
+    const statusHtml = !isReceived ? `<span class="message-status">${statusIcon}</span>` : '';
+    
     return `
       <div class="message ${msg.type}" data-message-id="${msg.id}">
         ${avatarHtml}
@@ -1582,8 +1628,8 @@ function renderMessages() {
           </div>
           <div class="message-meta">
             <span class="message-time">${msg.time}</span>
-            ${msg.type === 'sent' ? '<span class="message-status">✓✓</span>' : ''}
-          </div>
+            ${statusHtml}
+          </div> 
         </div>
       </div>
     `;
@@ -2129,27 +2175,29 @@ function setupTouchEvents() {
 function init() {
   console.log("Initializing chat app...");
   
-  // Show loading state immediately
+  // Show loading state
   const currentChatName = document.getElementById('currentChatName');
   if (currentChatName) {
     currentChatName.textContent = "Loading...";
   }
   
-  
   // Set user name from localStorage if available
   const userName = localStorage.getItem('userName');
   if (userName && currentChatName) {
-    console.log("Setting user name from localStorage:", userName);
     currentChatName.textContent = userName;
   }
   
-  // Initialize UI components (they'll show empty/loading states)
+  // Initialize UI
   renderConversations();
   renderMessages();
   populateEmojiPicker('smileys');
-  setupEventListeners();
   
-  console.log("Chat app UI initialized (waiting for auth...)");
+  // Setup event listeners with delegation
+  setupEventListeners();
+  setupEventDelegation();
+  setupTouchEvents();
+  
+  console.log("Chat app initialized");
 }
 
 // ==================== EXPORT FUNCTIONS ====================
