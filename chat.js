@@ -3,7 +3,11 @@ import {
   collection, doc, getDocs, getDoc, query, where,
   addDoc, setDoc, updateDoc, onSnapshot, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
-
+// Add these imports if not already present
+import { 
+  arrayUnion, 
+  arrayRemove, limit 
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { uploadFile } from "./storage-service.js";
 
 // ==================== CONSTANTS & CONFIGURATION ====================
@@ -61,6 +65,21 @@ const state = {
   }
 };
 
+// ==================== BROADCAST STATE ====================
+const broadcastState = {
+    broadcasts: [],
+    unreadBroadcasts: 0,
+    currentBroadcastFilter: 'all', // all, unread, sent
+    userClasses: [], // For teacher's classes
+    availableClasses: [], // All classes in school (for admin)
+    selectedRecipients: {
+        schoolWide: false,
+        roles: [],
+        classes: [],
+        specificUsers: []
+    }
+};
+
 // ==================== INITIALIZATION ====================
 auth.onAuthStateChanged(async (user) => {
   console.log("Auth state changed. User:", user ? user.email : "No user");
@@ -109,6 +128,15 @@ auth.onAuthStateChanged(async (user) => {
 
     await loadVisibleUsers();
     await loadGroupChats();
+    await loadBroadcasts();
+    updateBroadcastUI();
+
+    // Show/hide broadcast filters based on current tab
+    if (state.currentFilter === 'broadcasts') {
+        const filterBtns = document.getElementById('broadcastFilters');
+        if (filterBtns) filterBtns.classList.remove('hidden');
+    }
+
   } catch (error) {
     console.error("Auth state change error:", error);
     showToast("Error loading user data");
@@ -2083,23 +2111,765 @@ function toggleSetting(setting) {
   }
 }
 
-// ==================== MISCELLANEOUS UI FUNCTIONS ====================
+// ==================== BROADCAST FUNCTIONS ====================
+
+// Load broadcasts for current user
+// ==================== BROADCAST FUNCTIONS ====================
+
+// Load broadcasts for current user (including those they sent)
+async function loadBroadcasts() {
+    try {
+        if (!currentUser || !currentUser.id) return;
+        
+        console.log("Loading broadcasts for user:", currentUser.id);
+        
+        // Query 1: Broadcasts where user is a recipient
+        const recipientQuery = query(
+            collection(db, "broadcasts"),
+            where("recipients", "array-contains", currentUser.id),
+            orderBy("createdAt", "desc"),
+            limit(50)
+        );
+        
+        // Query 2: Broadcasts where user is the sender
+        const senderQuery = query(
+            collection(db, "broadcasts"),
+            where("senderId", "==", currentUser.id),
+            orderBy("createdAt", "desc"),
+            limit(50)
+        );
+        
+        // Execute both queries
+        const [recipientSnap, senderSnap] = await Promise.all([
+            getDocs(recipientQuery),
+            getDocs(senderQuery)
+        ]);
+        
+        // Combine and deduplicate results
+        const allBroadcasts = new Map();
+        
+        // Process recipient broadcasts
+        recipientSnap.forEach(doc => {
+            const broadcast = doc.data();
+            broadcast.id = doc.id;
+            broadcast.isRecipient = true;
+            broadcast.isSender = broadcast.senderId === currentUser.id;
+            broadcast.isRead = broadcast.readBy?.includes(currentUser.id) || false;
+            allBroadcasts.set(doc.id, broadcast);
+        });
+        
+        // Process sender broadcasts (add any that aren't already in the map)
+        senderSnap.forEach(doc => {
+            if (!allBroadcasts.has(doc.id)) {
+                const broadcast = doc.data();
+                broadcast.id = doc.id;
+                broadcast.isRecipient = broadcast.recipients?.includes(currentUser.id) || false;
+                broadcast.isSender = true;
+                broadcast.isRead = broadcast.readBy?.includes(currentUser.id) || false;
+                allBroadcasts.set(doc.id, broadcast);
+            }
+        });
+        
+        // Convert to array and sort by date
+        broadcastState.broadcasts = Array.from(allBroadcasts.values())
+            .sort((a, b) => {
+                const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
+                const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
+                return dateB - dateA; // Newest first
+            });
+        
+        // Count unread broadcasts (exclude those sent by user)
+        broadcastState.unreadBroadcasts = broadcastState.broadcasts
+            .filter(b => !b.isRead && b.senderId !== currentUser.id)
+            .length;
+        
+        console.log(`Loaded ${broadcastState.broadcasts.length} broadcasts (${broadcastState.unreadBroadcasts} unread)`);
+        
+        // Update UI
+        updateBroadcastBadge();
+        
+        // Only render if we're on the broadcasts tab
+        if (state.currentFilter === 'broadcasts') {
+            renderBroadcasts();
+        }
+        
+    } catch (error) {
+        console.error("Error loading broadcasts:", error);
+        // Show a more specific error message
+        if (error.code === 'failed-precondition') {
+            console.error("You need to create a composite index in Firestore");
+            showToast("Please contact administrator to set up broadcast indexes");
+        } else {
+            showToast("Error loading broadcasts");
+        }
+    }
+}
+
+// Update broadcast badge in sidebar
+function updateBroadcastBadge() {
+    const badge = document.getElementById('broadcastBadge');
+    if (!badge) return;
+    
+    if (broadcastState.unreadBroadcasts > 0) {
+        badge.textContent = broadcastState.unreadBroadcasts;
+        badge.classList.remove('hidden');
+    } else {
+        badge.classList.add('hidden');
+    }
+}
+
+// Render broadcasts in sidebar
+// Render broadcasts in sidebar
+function renderBroadcasts() {
+    if (state.currentFilter !== 'broadcasts') return;
+    
+    const container = document.getElementById('conversations');
+    if (!container) return;
+    
+    // Filter broadcasts based on current filter
+    const broadcasts = broadcastState.broadcasts.filter(broadcast => {
+        if (broadcastState.currentBroadcastFilter === 'unread') {
+            return !broadcast.isRead && broadcast.senderId !== currentUser.id;
+        } else if (broadcastState.currentBroadcastFilter === 'sent') {
+            return broadcast.senderId === currentUser.id;
+        }
+        return true;
+    });
+    
+    if (broadcasts.length === 0) {
+        container.innerHTML = `
+            <div class="no-broadcasts">
+                <div class="no-broadcasts-icon">📢</div>
+                <div class="no-broadcasts-text">
+                    ${broadcastState.currentBroadcastFilter === 'sent' 
+                        ? 'You haven\'t sent any broadcasts yet' 
+                        : 'No broadcasts to display'}
+                </div>
+                ${currentUser.role === 'admin' || currentUser.role === 'teacher' 
+                    ? '<button class="btn-primary" onclick="openBroadcastModal()">Create First Broadcast</button>' 
+                    : ''}
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = broadcasts.map(broadcast => {
+        const isSender = broadcast.senderId === currentUser.id;
+        const isUnread = !broadcast.isRead && !isSender;
+        
+        return `
+            <div class="conversation-item broadcast-item ${isUnread ? 'unread' : ''} ${isSender ? 'sent-by-me' : ''}" 
+                 onclick="viewBroadcast('${broadcast.id}')"
+                 data-broadcast-id="${broadcast.id}">
+                <div class="avatar ${broadcast.isUrgent ? 'gradient-error' : (isSender ? 'gradient-1' : 'gradient-info')}">
+                    <div class="avatar-initials">
+                        ${isSender ? '📤' : '📢'}
+                    </div>
+                    ${isUnread ? '<div class="unread-indicator"></div>' : ''}
+                    ${isSender ? '<div class="sent-indicator" title="Sent by you">✓</div>' : ''}
+                </div>
+                <div class="conversation-content">
+                    <div class="conversation-top">
+                        <div class="conversation-name">
+                            ${broadcast.title}
+                            ${broadcast.isUrgent ? '<span class="urgent-badge">URGENT</span>' : ''}
+                            ${isSender ? '<span class="sent-badge">SENT</span>' : ''}
+                        </div>
+                        <div class="conversation-time">${formatBroadcastTime(broadcast.createdAt)}</div>
+                    </div>
+                    <div class="conversation-preview">
+                        ${isSender ? 'You' : broadcast.senderName || 'Unknown'} • ${broadcast.senderRole}
+                    </div>
+                    <div class="broadcast-preview">
+                        ${broadcast.message.substring(0, 60)}${broadcast.message.length > 60 ? '...' : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// Format broadcast time
+function formatBroadcastTime(timestamp) {
+    if (!timestamp) return '';
+    
+    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    
+    if (diffMins < 60) {
+        return `${diffMins}m ago`;
+    } else if (diffHours < 24) {
+        return `${diffHours}h ago`;
+    } else if (diffDays < 7) {
+        return `${diffDays}d ago`;
+    } else {
+        return date.toLocaleDateString();
+    }
+}
+
+// Show/hide create broadcast button based on user role
+function updateBroadcastUI() {
+    const createBtn = document.getElementById('createBroadcastBtn');
+    if (!createBtn) return;
+    
+    // Show button for admin and teacher only
+    if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'teacher')) {
+        createBtn.classList.remove('hidden');
+    } else {
+        createBtn.classList.add('hidden');
+    }
+}
+
+// Open broadcast creation modal
+async function openBroadcastModal() {
+    const modal = document.getElementById('broadcastModal');
+    if (!modal) return;
+    
+    // Reset form
+    document.getElementById('broadcastTitle').value = '';
+    document.getElementById('broadcastMessage').value = '';
+    document.getElementById('broadcastUrgent').checked = false;
+    
+    // Reset recipient selections
+    broadcastState.selectedRecipients = {
+        schoolWide: false,
+        roles: [],
+        classes: [],
+        specificUsers: []
+    };
+    
+    // Update UI based on user role
+    updateRecipientOptions();
+    updateRecipientSummary();
+    
+    modal.classList.add('active');
+}
+
+// Close broadcast modal
+function closeBroadcastModal() {
+    const modal = document.getElementById('broadcastModal');
+    if (modal) modal.classList.remove('active');
+}
+
+// Update recipient options based on user role
+async function updateRecipientOptions() {
+    const schoolSection = document.getElementById('schoolSection');
+    const classSection = document.getElementById('classSection');
+    
+    if (!currentUser) return;
+    
+    // School section - only for admin
+    if (currentUser.role === 'admin') {
+        schoolSection.style.display = 'block';
+    } else {
+        schoolSection.style.display = 'none';
+        broadcastState.selectedRecipients.schoolWide = false;
+    }
+    
+    // Class section - for admin and teacher
+    if (currentUser.role === 'admin' || currentUser.role === 'teacher') {
+        classSection.style.display = 'block';
+        await loadAvailableClasses();
+    } else {
+        classSection.style.display = 'none';
+        broadcastState.selectedRecipients.classes = [];
+    }
+    
+    // Update role options
+    if (currentUser.role === 'teacher') {
+        // Teacher can only send to their students and parents of their students
+        document.querySelectorAll('.role-checkbox').forEach(checkbox => {
+            if (checkbox.value === 'admin') {
+                checkbox.disabled = true;
+                checkbox.parentElement.style.opacity = '0.5';
+            }
+        });
+    }
+}
+
+// Load available classes for selection
+async function loadAvailableClasses() {
+    try {
+        if (currentUser.role === 'admin') {
+            // Admin can see all classes in school
+            const classesQuery = query(
+                collection(db, "classes"),
+                where("schoolName", "==", currentUser.schoolName)
+            );
+            const classesSnap = await getDocs(classesQuery);
+            
+            broadcastState.availableClasses = [];
+            classesSnap.forEach(doc => {
+                broadcastState.availableClasses.push(doc.data().className);
+            });
+        } else if (currentUser.role === 'teacher') {
+            // Teacher can only see their own classes
+            broadcastState.availableClasses = currentUser.className || [];
+        }
+        
+        renderClassOptions();
+    } catch (error) {
+        console.error("Error loading classes:", error);
+    }
+}
+
+// Render class options in modal
+function renderClassOptions() {
+    const container = document.getElementById('classOptions');
+    if (!container) return;
+    
+    container.innerHTML = `
+        <label class="checkbox-label">
+            <input type="checkbox" id="broadcastToAllClasses" onchange="toggleClassSelection('all')">
+            <span>All Classes</span>
+        </label>
+    `;
+    
+    broadcastState.availableClasses.forEach(className => {
+        container.innerHTML += `
+            <label class="checkbox-label">
+                <input type="checkbox" class="class-checkbox" value="${className}" onchange="updateClassSelection()">
+                <span>${className}</span>
+            </label>
+        `;
+    });
+}
+
+// Toggle school selection
+function toggleSchoolSelection() {
+    const checkbox = document.getElementById('broadcastToAllSchool');
+    broadcastState.selectedRecipients.schoolWide = checkbox.checked;
+    updateRecipientSummary();
+}
+
+// Update role selection
+function updateRoleSelection() {
+    const roleCheckboxes = document.querySelectorAll('.role-checkbox:checked');
+    broadcastState.selectedRecipients.roles = Array.from(roleCheckboxes).map(cb => cb.value);
+    
+    const allRolesCheckbox = document.getElementById('broadcastToAllRoles');
+    allRolesCheckbox.checked = roleCheckboxes.length === document.querySelectorAll('.role-checkbox').length;
+    
+    updateRecipientSummary();
+}
+
+// Toggle all roles
+function toggleRoleSelection(type) {
+    const checkboxes = document.querySelectorAll('.role-checkbox');
+    const allRolesCheckbox = document.getElementById('broadcastToAllRoles');
+    
+    if (type === 'all') {
+        checkboxes.forEach(cb => {
+            cb.checked = allRolesCheckbox.checked;
+        });
+    }
+    
+    updateRoleSelection();
+}
+
+// Update class selection
+function updateClassSelection() {
+    const classCheckboxes = document.querySelectorAll('.class-checkbox:checked');
+    broadcastState.selectedRecipients.classes = Array.from(classCheckboxes).map(cb => cb.value);
+    
+    const allClassesCheckbox = document.getElementById('broadcastToAllClasses');
+    allClassesCheckbox.checked = classCheckboxes.length === document.querySelectorAll('.class-checkbox').length;
+    
+    updateRecipientSummary();
+}
+
+// Toggle all classes
+function toggleClassSelection(type) {
+    const checkboxes = document.querySelectorAll('.class-checkbox');
+    const allClassesCheckbox = document.getElementById('broadcastToAllClasses');
+    
+    if (type === 'all') {
+        checkboxes.forEach(cb => {
+            cb.checked = allClassesCheckbox.checked;
+        });
+    }
+    
+    updateClassSelection();
+}
+
+// Update recipient summary
+function updateRecipientSummary() {
+    const summary = document.getElementById('recipientSummary');
+    const count = document.getElementById('recipientCount');
+    
+    if (!summary || !count) return;
+    
+    const selections = [];
+    
+    if (broadcastState.selectedRecipients.schoolWide) {
+        selections.push('Entire School');
+    }
+    
+    if (broadcastState.selectedRecipients.roles.length > 0) {
+        if (broadcastState.selectedRecipients.roles.length === 4) {
+            selections.push('All Roles');
+        } else {
+            selections.push(`${broadcastState.selectedRecipients.roles.length} Role(s)`);
+        }
+    }
+    
+    if (broadcastState.selectedRecipients.classes.length > 0) {
+        if (broadcastState.selectedRecipients.classes.length === broadcastState.availableClasses.length) {
+            selections.push('All Classes');
+        } else {
+            selections.push(`${broadcastState.selectedRecipients.classes.length} Class(es)`);
+        }
+    }
+    
+    const totalSelections = selections.length;
+    count.textContent = totalSelections;
+    
+    if (totalSelections === 0) {
+        summary.textContent = 'No recipients selected';
+        summary.style.color = 'var(--text-muted)';
+    } else {
+        summary.textContent = selections.join(', ');
+        summary.style.color = 'var(--text-primary)';
+    }
+}
+
+// Get recipient user IDs based on selections
+async function getRecipientUserIds() {
+    const recipientIds = new Set();
+    
+    try {
+        // If school-wide is selected, get all users in school
+        if (broadcastState.selectedRecipients.schoolWide) {
+            const allUsersQuery = query(
+                collection(db, "users"),
+                where("schoolName", "==", currentUser.schoolName),
+                where("isActive", "==", true)
+            );
+            
+            const allUsersSnap = await getDocs(allUsersQuery);
+            allUsersSnap.forEach(doc => {
+                recipientIds.add(doc.data().id);
+            });
+            
+            return Array.from(recipientIds);
+        }
+        
+        // Base query for school
+        let userQuery = query(
+            collection(db, "users"),
+            where("schoolName", "==", currentUser.schoolName),
+            where("isActive", "==", true)
+        );
+        
+        // Add role filters if specified
+        if (broadcastState.selectedRecipients.roles.length > 0) {
+            userQuery = query(userQuery, where("role", "in", broadcastState.selectedRecipients.roles));
+        }
+        
+        // Get users matching role criteria
+        const usersSnap = await getDocs(userQuery);
+        
+        // If classes are specified, filter further
+        if (broadcastState.selectedRecipients.classes.length > 0) {
+            usersSnap.forEach(doc => {
+                const user = doc.data();
+                
+                // For students, check if their class is in selected classes
+                if (user.role === 'student') {
+                    const userClasses = Array.isArray(user.className) ? user.className : [user.className];
+                    const hasMatchingClass = userClasses.some(className => 
+                        broadcastState.selectedRecipients.classes.includes(className)
+                    );
+                    
+                    if (hasMatchingClass) {
+                        recipientIds.add(user.id);
+                    }
+                }
+                // For teachers, check if they teach any selected class
+                else if (user.role === 'teacher') {
+                    const teacherClasses = Array.isArray(user.className) ? user.className : [user.className];
+                    const teachesSelectedClass = teacherClasses.some(className => 
+                        broadcastState.selectedRecipients.classes.includes(className)
+                    );
+                    
+                    if (teachesSelectedClass) {
+                        recipientIds.add(user.id);
+                    }
+                }
+                // For parents, we need to check their children's classes
+                else if (user.role === 'parent' && user.childrenIds) {
+                    // This would require additional queries to check children's classes
+                    // For simplicity, we'll add all parents if classes are selected
+                    recipientIds.add(user.id);
+                }
+                // For admin, add if no role filter or if admin is in selected roles
+                else if (user.role === 'admin') {
+                    recipientIds.add(user.id);
+                }
+            });
+        } else {
+            // No class filter, add all matching users
+            usersSnap.forEach(doc => {
+                recipientIds.add(doc.data().id);
+            });
+        }
+        
+    } catch (error) {
+        console.error("Error getting recipient IDs:", error);
+    }
+    
+    return Array.from(recipientIds);
+}
+
+// Send broadcast announcement
+async function sendBroadcast() {
+    const title = document.getElementById('broadcastTitle').value.trim();
+    const message = document.getElementById('broadcastMessage').value.trim();
+    const isUrgent = document.getElementById('broadcastUrgent').checked;
+    const sendBtn = document.getElementById('sendBroadcastBtn');
+    
+    if (!title || !message) {
+        showToast("Please fill in all required fields");
+        return;
+    }
+    
+    // Get recipient IDs
+    const recipientIds = await getRecipientUserIds();
+    
+    if (recipientIds.length === 0) {
+        showToast("Please select at least one recipient");
+        return;
+    }
+    
+    // Show loading state
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'Sending...';
+    
+    try {
+        // Create broadcast document
+        const broadcastData = {
+            title: title,
+            message: message,
+            senderId: currentUser.id,
+            senderName: currentUser.name,
+            senderRole: currentUser.role,
+            schoolName: currentUser.schoolName,
+            recipients: recipientIds,
+            readBy: [currentUser.id], // Sender has read it
+            isUrgent: isUrgent,
+            isActive: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            // Store selection criteria for display
+            selectionCriteria: {
+                schoolWide: broadcastState.selectedRecipients.schoolWide,
+                roles: broadcastState.selectedRecipients.roles,
+                classes: broadcastState.selectedRecipients.classes
+            }
+        };
+        
+        // Save to Firestore
+        const broadcastRef = await addDoc(collection(db, "broadcasts"), broadcastData);
+        
+        showToast(`Broadcast sent to ${recipientIds.length} recipients`);
+        closeBroadcastModal();
+        
+        // Reload broadcasts
+        await loadBroadcasts();
+
+        // Reload broadcasts IMMEDIATELY
+        await loadBroadcasts();
+        
+        // Switch to broadcasts tab and show sent filter
+        filterChats('broadcasts', false);
+        filterBroadcasts('sent');
+        
+    } catch (error) {
+        console.error("Error sending broadcast:", error);
+        showToast("Failed to send broadcast");
+    } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Send Broadcast';
+    }
+}
+
+// View a broadcast
+async function viewBroadcast(broadcastId) {
+    try {
+        const broadcast = broadcastState.broadcasts.find(b => b.id === broadcastId);
+        if (!broadcast) return;
+        
+        const modal = document.getElementById('broadcastViewModal');
+        if (!modal) return;
+        
+        // Update modal content
+        document.getElementById('viewTitle').textContent = broadcast.title;
+        document.getElementById('viewMessage').textContent = broadcast.message;
+        document.getElementById('viewSender').textContent = `From: ${broadcast.senderName} (${broadcast.senderRole})`;
+        document.getElementById('viewTime').textContent = formatBroadcastTime(broadcast.createdAt);
+        
+        // Update recipients
+        const recipientsElement = document.getElementById('viewRecipients');
+        if (broadcast.selectionCriteria) {
+            const criteria = [];
+            if (broadcast.selectionCriteria.schoolWide) criteria.push('Entire School');
+            if (broadcast.selectionCriteria.roles?.length > 0) {
+                criteria.push(broadcast.selectionCriteria.roles.join(', '));
+            }
+            if (broadcast.selectionCriteria.classes?.length > 0) {
+                criteria.push(broadcast.selectionCriteria.classes.join(', '));
+            }
+            recipientsElement.textContent = criteria.join(' • ');
+        } else {
+            recipientsElement.textContent = `${broadcast.recipients?.length || 0} recipients`;
+        }
+        
+        // Update urgent status
+        const urgentElement = document.getElementById('viewUrgent');
+        if (broadcast.isUrgent) {
+            urgentElement.innerHTML = '<span class="urgent-tag">⚠️ URGENT</span>';
+        } else {
+            urgentElement.innerHTML = '<span class="normal-tag">📢 Announcement</span>';
+        }
+        
+        // Update read status
+        const readBtn = document.getElementById('markReadBtn');
+        const readStatus = document.getElementById('viewReadStatus');
+        
+        if (broadcast.isRead) {
+            readBtn.style.display = 'none';
+            readStatus.innerHTML = '<span class="read-tag">✓ Read</span>';
+        } else {
+            readBtn.style.display = 'block';
+            readStatus.innerHTML = '<span class="unread-tag">● Unread</span>';
+        }
+        
+        // Store current broadcast ID
+        broadcastState.currentBroadcastId = broadcastId;
+        
+        modal.classList.add('active');
+        
+    } catch (error) {
+        console.error("Error viewing broadcast:", error);
+    }
+}
+
+// Mark broadcast as read
+async function markBroadcastAsRead() {
+    try {
+        const broadcastId = broadcastState.currentBroadcastId;
+        if (!broadcastId) return;
+        
+        const broadcastRef = doc(db, "broadcasts", broadcastId);
+        
+        // Add current user to readBy array
+        await updateDoc(broadcastRef, {
+            readBy: arrayUnion(currentUser.id),
+            updatedAt: serverTimestamp()
+        });
+        
+        // Update local state
+        const broadcast = broadcastState.broadcasts.find(b => b.id === broadcastId);
+        if (broadcast) {
+            broadcast.isRead = true;
+            broadcast.readBy = broadcast.readBy || [];
+            broadcast.readBy.push(currentUser.id);
+        }
+        
+        // Update UI
+        broadcastState.unreadBroadcasts = Math.max(0, broadcastState.unreadBroadcasts - 1);
+        updateBroadcastBadge();
+        
+        // Update view modal
+        document.getElementById('markReadBtn').style.display = 'none';
+        document.getElementById('viewReadStatus').innerHTML = '<span class="read-tag">✓ Read</span>';
+        
+        // Re-render broadcasts
+        renderBroadcasts();
+        
+        showToast("Marked as read");
+        
+    } catch (error) {
+        console.error("Error marking broadcast as read:", error);
+    }
+}
+
+// Close broadcast view modal
+function closeBroadcastViewModal() {
+    const modal = document.getElementById('broadcastViewModal');
+    if (modal) modal.classList.remove('active');
+}
+
+// Toggle recipient sections
+function toggleRecipientSection(section) {
+    const sectionElement = event.currentTarget.parentElement;
+    const content = sectionElement.querySelector('.section-content');
+    const icon = sectionElement.querySelector('.toggle-icon');
+    
+    if (content.style.display === 'none' || !content.style.display) {
+        content.style.display = 'block';
+        icon.textContent = '▲';
+    } else {
+        content.style.display = 'none';
+        icon.textContent = '▼';
+    }
+}
+
+// Filter broadcasts
+function filterBroadcasts(filter) {
+    broadcastState.currentBroadcastFilter = filter;
+    
+    // Update active button
+    document.querySelectorAll('.broadcast-filter-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    
+    if (event?.currentTarget) {
+        event.currentTarget.classList.add('active');
+    }
+    
+    // Re-render broadcasts
+    renderBroadcasts();
+}
+
+// Update the filterChats function to show/hide broadcast filters:
 function filterChats(filter, fromEvent = false) {
-  state.currentFilter = filter;
-  
-  document.querySelectorAll('.chat-tab').forEach(tab => {
-    tab.classList.remove('active');
-  });
-  
-  if (fromEvent && event?.currentTarget) {
-    event.currentTarget.classList.add('active');
-  } else {
-    // Find the tab with the matching filter and activate it
-    const tab = document.querySelector(`.chat-tab[onclick*="filterChats('${filter}')"]`);
-    if (tab) tab.classList.add('active');
-  }
-  
-  renderConversations();
+    state.currentFilter = filter;
+    
+    document.querySelectorAll('.chat-tab').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    
+    if (fromEvent && event?.currentTarget) {
+        event.currentTarget.classList.add('active');
+    }
+    
+    const createBtn = document.getElementById('createBroadcastBtn');
+    const filterBtns = document.getElementById('broadcastFilters');
+    
+    if (filter === 'broadcasts') {
+        // Show broadcasts
+        renderBroadcasts();
+        
+        // Show create button for admin/teacher
+        if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'teacher')) {
+            if (createBtn) createBtn.classList.remove('hidden');
+        }
+        
+        // Show filter buttons
+        if (filterBtns) filterBtns.classList.remove('hidden');
+    } else {
+        // Show regular conversations
+        renderConversations();
+        
+        // Hide broadcast UI elements
+        if (createBtn) createBtn.classList.add('hidden');
+        if (filterBtns) filterBtns.classList.add('hidden');
+    }
 }
 
 function startNewChat() { showToast('New chat functionality would open a contact selector'); }
@@ -2210,6 +2980,13 @@ const exposedFunctions = {
   
   // Chat filter functions
   filterChats, startNewChat,
+
+  // Broadcast functions
+  openBroadcastModal, closeBroadcastModal, viewBroadcast, markBroadcastAsRead, 
+  closeBroadcastViewModal, toggleRecipientSection, toggleSchoolSelection, 
+  updateRoleSelection, toggleRoleSelection, updateClassSelection, 
+  toggleClassSelection, sendBroadcast,
+
 
   // Attachment functions
   handleFileSelect, previewAttachment, sendFilesAsMessage,
