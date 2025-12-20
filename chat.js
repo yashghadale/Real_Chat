@@ -151,10 +151,21 @@ async function logout() {
         }
         
         await auth.signOut();
-        localStorage.clear();
+        
+        // CLEAR ALL localStorage
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('authUser');
+        localStorage.removeItem('userName');
+        // Clear any other user-related items
+        Object.keys(localStorage).forEach(key => {
+            if (key.includes('user') || key.includes('auth') || key.includes('current')) {
+                localStorage.removeItem(key);
+            }
+        });
+        
         showToast("Logged out successfully");
         
-        // Redirect to login page after a short delay
+        // Redirect to login page
         setTimeout(() => {
             window.location.href = "login.html";
         }, 1000);

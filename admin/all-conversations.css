@@ -734,3 +734,20 @@
                 width: 100%;
             }
         }
+
+        /* changes to css  */
+        /* type filter css */
+        .type-student-student {
+            background-color: #bbf7d0;
+            color: #166534;
+        }
+
+        .type-group-chat {
+            background-color: #a5b4fc;
+            color: #3730a3;
+        }
+
+        .type-direct-chat {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
