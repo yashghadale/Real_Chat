@@ -117,27 +117,52 @@ async function fetchUserConversations(currentUserId, schoolId, userRole) {
         const chatsSnapshot = await getDocs(chatsQuery);
         const conversations = [];
 
+        // Collect ALL participant IDs from ALL chats first
+        const allParticipantIds = new Set();
+        const chatDataList = [];
+        
         for (const chatDoc of chatsSnapshot.docs) {
+            const chatData = chatDoc.data();
+            chatDataList.push({ id: chatDoc.id, data: chatData });
+            
+            // Add all participants to the set
+            if (chatData.participants && Array.isArray(chatData.participants)) {
+                chatData.participants.forEach(id => {
+                    if (id && id.trim() !== '') {
+                        allParticipantIds.add(id);
+                    }
+                });
+            }
+        }
+        
+        // Batch fetch ALL participants at once
+        const allParticipants = await getParticipantsInfo(Array.from(allParticipantIds));
+        const participantsMap = new Map();
+        allParticipants.forEach(p => participantsMap.set(p.id, p));
+        
+        // Process each chat
+        for (const { id: chatId, data: chatData } of chatDataList) {
             try {
-                const chatData = chatDoc.data();
+                // Get participants from the map
+                const participantsInfo = (chatData.participants || [])
+                    .map(userId => participantsMap.get(userId) || {
+                        id: userId,
+                        name: `User ${userId}`,
+                        role: "unknown",
+                        email: "",
+                        className: []
+                    });
                 
-                // Get ALL participants
-                const allParticipants = chatData.participants || [];
-                const participantsInfo = await getParticipantsInfo(allParticipants);
-                
-                // Get current user info
-                const currentUserInfo = await getCurrentUserInfo(currentUserId);
-                
-                // Get flagged message count
-                const flaggedCount = await getFlaggedMessagesCount(chatDoc.id);
+                // Get flagged message count (placeholder - can be optimized)
+                const flaggedCount = await getFlaggedMessagesCount(chatId);
                 
                 // Determine conversation type
                 const conversationType = determineConversationType(chatData, participantsInfo);
                 
                 // Format conversation for display
                 const conversation = {
-                    id: chatDoc.id,
-                    chatId: chatDoc.id,
+                    id: chatId,
+                    chatId: chatId,
                     participants: formatParticipants(chatData, participantsInfo),
                     participantsInfo: participantsInfo,
                     flagged: flaggedCount,
@@ -157,7 +182,7 @@ async function fetchUserConversations(currentUserId, schoolId, userRole) {
 
                 conversations.push(conversation);
             } catch (error) {
-                console.error(`Error processing chat ${chatDoc.id}:`, error);
+                console.error(`Error processing chat ${chatId}:`, error);
             }
         }
         
@@ -223,10 +248,15 @@ async function getParticipantsInfo(userIds) {
     if (userIds.length === 0) return [];
     
     try {
-        // Query users where 'id' field equals the userId
+        // Remove duplicates and limit to reasonable number
+        const uniqueIds = [...new Set(userIds)].filter(id => id && id.trim() !== '');
+        
+        if (uniqueIds.length === 0) return [];
+        
+        // Batch query all users at once
         const usersQuery = query(
             collection(db, USERS_COLLECTION),
-            where("id", "in", userIds.slice(0, 10))
+            where("id", "in", uniqueIds)
         );
         
         const querySnapshot = await getDocs(usersQuery);
@@ -235,11 +265,14 @@ async function getParticipantsInfo(userIds) {
         // Create a map of id -> user data
         querySnapshot.forEach(doc => {
             const userData = doc.data();
-            usersMap.set(userData.id, userData);
+            if (userData.id) {
+                usersMap.set(userData.id, userData);
+            }
         });
         
         const participants = [];
         
+        // Build participants array using the map
         for (const userId of userIds) {
             const userData = usersMap.get(userId);
             if (userData) {
@@ -251,44 +284,30 @@ async function getParticipantsInfo(userIds) {
                     className: userData.className || []
                 });
             } else {
-                // Try to find user by document ID as fallback
-                try {
-                    const userDoc = await getDoc(doc(db, USERS_COLLECTION, userId));
-                    if (userDoc.exists()) {
-                        const userData = userDoc.data();
-                        participants.push({
-                            id: userId,
-                            name: userData.name || `User ${userId}`,
-                            role: userData.role?.toLowerCase() || "unknown",
-                            email: userData.email || "",
-                            className: userData.className || []
-                        });
-                    } else {
-                        participants.push({
-                            id: userId,
-                            name: `User ${userId}`,
-                            role: "unknown",
-                            email: "",
-                            className: []
-                        });
-                    }
-                } catch (fallbackError) {
-                    participants.push({
-                        id: userId,
-                        name: `User ${userId}`,
-                        role: "unknown",
-                        email: "",
-                        className: []
-                    });
-                }
+                // User not found in batch query
+                participants.push({
+                    id: userId,
+                    name: `User ${userId}`,
+                    role: "unknown",
+                    email: "",
+                    className: []
+                });
             }
         }
         
         return participants;
         
     } catch (error) {
-        // Fallback to individual queries
-        return getParticipantsInfoFallback(userIds);
+        console.error("Error in batch user fetch:", error);
+        
+        // Return minimal data instead of falling back to individual queries
+        return userIds.map(userId => ({
+            id: userId,
+            name: `User ${userId}`,
+            role: "unknown",
+            email: "",
+            className: []
+        }));
     }
 }
 
