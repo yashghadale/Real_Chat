@@ -467,14 +467,16 @@ function determineConversationType(chatData, participantsInfo) {
 
 // Format participants for display
 function formatParticipants(chatData, participantsInfo) {
-    if (chatData.chatType === "group") {
+    if (chatData.chatType === "group" || participantsInfo.length > 2) {
+        // For group chats, show the group name
         return chatData.chatName || "Group Chat";
     }
     
-    // Direct chat
+    // For direct chats (1-2 participants)
     if (participantsInfo.length === 1) {
         return participantsInfo[0].name;
-    } else if (participantsInfo.length > 1) {
+    } else if (participantsInfo.length === 2) {
+        // Show both names with " <> " separator
         return participantsInfo.map(p => p.name).join(" <> ");
     }
     
@@ -712,6 +714,7 @@ function renderTable() {
 }
 
 // Create participants HTML
+// Create participants HTML - CLEAN VERSION (no roles)
 function createParticipantsHtml(conversation) {
     if (conversation.isGroup) {
         return `
@@ -723,20 +726,21 @@ function createParticipantsHtml(conversation) {
         `;
     }
     
+    // For direct chats - show only names
     if (conversation.participantsInfo && conversation.participantsInfo.length > 0) {
-        return conversation.participantsInfo.map(participant => {
-            // Add special class for student-student conversations
-            const studentClass = conversation.type === 'student-student' ? 'student-chat' : '';
-            return `
-                <div class="participant ${studentClass}">
-                    <span class="participant-name">${participant.name}</span>
-                    <span class="participant-role role-${participant.role}">${participant.role}</span>
-                </div>
-            `;
-        }).join('');
+        if (conversation.participantsInfo.length === 1) {
+            // Single participant
+            return conversation.participantsInfo[0].name;
+        } else if (conversation.participantsInfo.length === 2) {
+            // Two participants - show both names with separator
+            return `${conversation.participantsInfo[0].name} <> ${conversation.participantsInfo[1].name}`;
+        } else {
+            // More than 2 participants (should be group, but just in case)
+            return conversation.participantsInfo.map(p => p.name).join(" <> ");
+        }
     }
     
-    return conversation.participants;
+    return conversation.participants || "Unknown Participants";
 }
 
 // View conversation (redirect to chat page)
