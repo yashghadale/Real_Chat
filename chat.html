@@ -6,6 +6,7 @@
     <title>ChatFlow - Modern Messaging</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="chat.css">
+    
 </head>
 <body>
     <div class="animated-bg"></div>
@@ -20,9 +21,7 @@
                         <button class="icon-btn" onclick="openSettings()" title="Settings">
                             <span>⚙️</span>
                         </button>
-                        <button class="icon-btn" onclick="toggleProfileModal()" title="Profile">
-                            <span>👤</span>
-                        </button>
+                     
                     </div>
                 </div>
                 <div class="search-box">
@@ -37,30 +36,43 @@
                 <button class="chat-tab" onclick="filterChats('group')">Groups</button>
                 <button class="chat-tab" onclick="filterChats('broadcasts')" id="broadcastsTab">
                     Broadcasts
-                    <span class="broadcast-badge hidden" id="broadcastBadge">!</span>
+                   
                 </button>
-                <div class="create-broadcast-btn hidden" id="createBroadcastBtn">
-                    <button class="icon-btn broadcast-create-btn" onclick="openBroadcastModal()" title="Create Announcement">
-                        <span>📢</span> Create Broadcast
-                    </button>
-                    <div class="broadcast-filters hidden" id="broadcastFilters">
-                        <!-- <button class="broadcast-filter-btn active" onclick="filterBroadcasts('all', event)">All</button>
-                        <button class="broadcast-filter-btn" onclick="filterBroadcasts('unread', event)">Unread</button>
-                        <button class="broadcast-filter-btn" onclick="filterBroadcasts('sent', event)">Sent by Me</button> -->
-                    </div>
-                </div>
-                <button class="icon-btn" onclick="openGroupCreateModal()" title="Create Group" style="margin-left: auto;">
-                    <span>✛</span>
-                </button>
-            </div>
 
-            <div class="conversations" id="conversations">
+                 <button class="three-dots-btn" onclick="toggleWhatsAppMenu()" aria-label="More options" title="More options">
+        <span class="three-dots-icon">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+        </span>
+    </button>
+    </div>
+      <div class="conversations" id="conversations">
                 <!-- Conversations populated by JS -->
             </div>
-        </div>
+               
+            </div>
 
-        <!-- Chat Area -->
-        <div class="chat-area" id="chatArea">
+          
+      
+          <div class="chat-area" id="chatArea">
+        <div class="whatsapp-menu" id="whatsappMenu">
+            <div class="menu-item" onclick="openGroupCreateModal()" title="Create Group" style="margin-left: auto;">
+                <div class="menu-icon">👥</div>
+                <div class="menu-text">
+                    <div class="menu-title">New Group</div>
+                    <div class="menu-subtitle">Create a group chat</div>
+                </div>
+            </div>
+            <div class="menu-item" onclick="openBroadcastModal()" title="Create Announcement">
+                <div class="menu-icon">📢</div>
+                <div class="menu-text">
+                    <div class="menu-title">New Broadcast</div>
+                    <div class="menu-subtitle">Send to multiple contacts</div>
+                </div>
+            </div>
+        </div>
+    
             <div class="chat-header">
                 <button class="mobile-back-btn icon-btn" onclick="closeMobileChat()">
                     <span>←</span>
@@ -548,6 +560,36 @@
                 currentChatName.textContent = userName;
             }
         });
+
+            
+// WhatsApp Menu Functions - Minimal version
+function toggleWhatsAppMenu() {
+    const menu = document.getElementById('whatsappMenu');
+    menu.classList.toggle('active');
+}
+
+function createGroup() {
+    alert('Create Group clicked');
+    document.getElementById('whatsappMenu').classList.remove('active');
+}
+
+function createBroadcast() {
+    alert('Create Broadcast clicked');
+    document.getElementById('whatsappMenu').classList.remove('active');
+}
+
+// Close menu when clicking outside
+document.addEventListener('click', function(e) {
+    const menu = document.getElementById('whatsappMenu');
+    const btn = document.querySelector('.three-dots-btn');
+    
+    if (menu && btn && menu.classList.contains('active')) {
+        if (!menu.contains(e.target) && !btn.contains(e.target)) {
+            menu.classList.remove('active');
+        }
+    }
+});
+
     </script>
 
 </body>

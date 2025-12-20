@@ -751,3 +751,8 @@
             background-color: #e5e7eb;
             color: #374151;
         }
+
+        .type-parent-student {
+            background-color: #fed7aa; /* Light orange */
+            color: #9a3412; /* Orange 800 */
+        }

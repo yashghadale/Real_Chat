@@ -10,6 +10,117 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { uploadFile } from "./storage-service.js";
 
+
+// ==================== Group COLOR GENERATION ====================
+const groupColorCache = new Map();
+
+function getGroupColor(groupId) {
+    if (!groupId) return 'var(--gradient-2)';
+    
+    // Return cached color if exists
+    if (groupColorCache.has(groupId)) {
+        return groupColorCache.get(groupId);
+    }
+    
+    // Generate consistent hash from groupId
+    let hash = 0;
+    for (let i = 0; i < groupId.length; i++) {
+        const char = groupId.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash; // Convert to 32-bit integer
+    }
+    
+    hash = Math.abs(hash);
+    
+    // Use a different hue range for groups (more towards blues/purples)
+    const GOLDEN_RATIO_CONJUGATE = 0.618033988749895;
+    let hue = (hash * GOLDEN_RATIO_CONJUGATE) % 1.0;
+    hue = Math.floor(hue * 360);
+    
+    // Groups get more vibrant colors
+    const saturation = 75 + (hash % 15); // 75-90% (more vibrant)
+    const lightness = 50 + (hash % 15); // 50-65% (good contrast)
+    
+    const endHue = (hue + 30) % 360; // Wider gradient for groups
+    const endSaturation = Math.max(65, saturation - 10);
+    const endLightness = Math.max(40, lightness - 10);
+    
+    const color = `linear-gradient(135deg, 
+        hsl(${hue}, ${saturation}%, ${lightness}%) 0%, 
+        hsl(${endHue}, ${endSaturation}%, ${endLightness}%) 100%)`;
+    
+    // Cache it for future use
+    groupColorCache.set(groupId, color);
+    
+    console.log(`Unique group color for ${groupId}: hsl(${hue}, ${saturation}%, ${lightness}%)`);
+    
+    return color;
+}
+
+// ==================== PERFECT UNIQUE USER COLORS ====================
+
+const userColorCache = new Map();
+let usedHues = new Set();
+
+function getUserColor(userId) {
+    if (!userId) return 'var(--gradient-1)';
+    
+    // Return cached color if exists
+    if (userColorCache.has(userId)) {
+        return userColorCache.get(userId);
+    }
+    
+    // Generate consistent hash from userId
+    let hash = 0;
+    for (let i = 0; i < userId.length; i++) {
+        const char = userId.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash; // Convert to 32-bit integer
+    }
+    
+    hash = Math.abs(hash);
+    
+    // Generate a beautiful color using golden ratio for maximum distinction
+    const GOLDEN_RATIO_CONJUGATE = 0.618033988749895;
+    let hue = (hash * GOLDEN_RATIO_CONJUGATE) % 1.0;
+    hue = Math.floor(hue * 360);
+    
+    // Ensure this hue hasn't been used recently (for uniqueness)
+    let attempts = 0;
+    while (usedHues.has(hue) && attempts < 360) {
+        hue = (hue + 137) % 360; // 137 is relatively prime to 360, gives good spread
+        attempts++;
+    }
+    
+    // Add to used hues (only keep last 100 to manage memory)
+    usedHues.add(hue);
+    if (usedHues.size > 100) {
+        // Remove oldest hues if we have too many
+        const iterator = usedHues.values();
+        usedHues.delete(iterator.next().value);
+    }
+    
+    // Create beautiful gradient with optimal saturation/lightness
+    const saturation = 65 + (hash % 20); // 65-85% (vibrant but not neon)
+    const lightness = 45 + (hash % 15); // 45-60% (good contrast)
+    
+    const endHue = (hue + 25) % 360;
+    const endSaturation = Math.max(55, saturation - 10);
+    const endLightness = Math.max(35, lightness - 10);
+    
+    const color = `linear-gradient(135deg, 
+        hsl(${hue}, ${saturation}%, ${lightness}%) 0%, 
+        hsl(${endHue}, ${endSaturation}%, ${endLightness}%) 100%)`;
+    
+    // Cache it for future use
+    userColorCache.set(userId, color);
+    
+    console.log(`Unique color for ${userId}: hsl(${hue}, ${saturation}%, ${lightness}%)`);
+    
+    return color;
+}
+
+
 // ==================== CONSTANTS & CONFIGURATION ====================
 const CONFIG = {
   DEFAULT_FILTER: 'all',
@@ -64,6 +175,7 @@ const state = {
     animations: true
   }
 };
+
 
 // ==================== BROADCAST STATE ====================
 const broadcastState = {
@@ -174,6 +286,7 @@ async function logout() {
         showToast("Error during logout");
     }
 }
+
 
 // ==================== CORE DATA FUNCTIONS ====================
 async function loadVisibleUsers() {
@@ -390,12 +503,14 @@ function processMultipleSnapshots(snapshots) {
 
 function createConversationObject(userData, isGroup = false) {
   if (isGroup) {
-    // For groups
+    // For groups - use the unique group color function
+    const groupColor = getGroupColor(userData.chatId);
+    
     return {
       id: userData.chatId,
       name: userData.chatName,
       initials: "👥",
-      gradient: "gradient-2",
+      gradient: groupColor, // Use unique color instead of fixed gradient
       lastMessage: userData.lastMessage || "",
       time: userData.lastMessageAt?.toDate ? 
         formatTime(userData.lastMessageAt.toDate()) : "",
@@ -404,7 +519,8 @@ function createConversationObject(userData, isGroup = false) {
       type: "group",
       role: "group",
       email: "",
-      isGroupAdmin: userData.groupAdmins?.includes(currentUser.id) || false
+      isGroupAdmin: userData.groupAdmins?.includes(currentUser.id) || false,
+      memberCount: userData.memberCount || userData.participants?.length || 0
     };
   } else {
     // For personal chats (existing code)
@@ -417,7 +533,7 @@ function createConversationObject(userData, isGroup = false) {
       id: userData.id,
       name: userData.name,
       initials,
-      gradient: CONFIG.ROLE_GRADIENTS[userData.role] || "gradient-1",
+      gradient: getUserColor(userData.id), // Use unique user color
       lastMessage: "",
       time: "",
       unread: 0,
@@ -484,7 +600,7 @@ function renderParticipantsList() {
       <div class="participant-item ${isSelected ? 'selected' : ''}" 
            onclick="toggleParticipantSelection('${participant.id}')">
         <div class="participant-info">
-          <div class="participant-avatar ${participant.gradient}">
+          <div class="participant-avatar" style="background: ${getUserColor(participant.id)}">
             <div class="avatar-initials" style="font-size: 12px;">${participant.initials}</div>
           </div>
           <div class="participant-details">
@@ -657,9 +773,27 @@ async function createGroupFromModal() {
   }
   
   if (groupId) {
+    // Generate and cache the group color immediately
+    getGroupColor(groupId);
+    
     closeGroupCreateModal();
     // Switch to groups filter
     filterChats('group', true);
+    
+    // Clear the modal selections for next time
+    selectedGroupParticipants.clear();
+    if (document.getElementById('groupNameInput')) {
+      document.getElementById('groupNameInput').value = '';
+    }
+    if (document.getElementById('makeAdminCheckbox')) {
+      document.getElementById('makeAdminCheckbox').checked = true;
+    }
+    
+    // Update UI elements
+    updateSelectedParticipantsUI();
+    
+    // Show success message
+    showToast(`Group "${groupName}" created successfully!`);
   }
 }
 
@@ -685,7 +819,10 @@ function updateGroupHeader(groupId) {
   }
   
   if (avatarEl) {
-    avatarEl.className = 'avatar gradient-2';
+    // Use unique group color for the header avatar
+    const groupColor = getGroupColor(groupId);
+    avatarEl.style.background = groupColor;
+    avatarEl.className = 'avatar';
     avatarEl.innerHTML = `
       <div class="avatar-initials">👥</div>
     `;
@@ -703,6 +840,7 @@ function updateGroupHeader(groupId) {
     }
   }
 }
+
 
 async function loadGroupChats() {
   try {
@@ -1472,6 +1610,7 @@ async function sendFilesAsMessage(files) {
 
 
 // ==================== UI RENDERING FUNCTIONS ====================
+
 function renderConversations() {
   const container = document.getElementById('conversations');
   if (!container) return;
@@ -1488,6 +1627,13 @@ function renderConversations() {
 
   container.innerHTML = filtered.map(conv => {
     const isGroup = conv.type === 'group';
+    const isCurrentUser = conv.id === currentUser?.id;
+    
+    // Get the unique color for this conversation
+    const avatarColor = isGroup ? getGroupColor(conv.id) : 
+                        isCurrentUser ? 'var(--gradient-1)' : 
+                        getUserColor(conv.id);
+    
     const groupIndicator = isGroup ? '<span class="group-admin-badge">Group</span>' : '';
     const safeId = conv.id.replace(/'/g, "\\'");
     
@@ -1496,7 +1642,7 @@ function renderConversations() {
            data-chat-id="${safeId}"
            data-type="${conv.type}"
            data-role="${conv.role}">
-        <div class="avatar ${isGroup ? 'gradient-2' : conv.gradient}">
+        <div class="avatar" style="background: ${avatarColor}">
           <div class="avatar-initials">${isGroup ? '👥' : conv.initials}</div>
           ${conv.online && !isGroup ? '<div class="online-indicator"></div>' : ''}
         </div>
@@ -1536,7 +1682,6 @@ function renderMessages() {
 
   container.innerHTML = currentMessages.map(msg => {
     if (msg.type === 'date-separator') {
-      // Render date separator
       return `
         <div class="date-separator" data-date="${msg.dateKey}">
           <div class="date-separator-line"></div>
@@ -1547,48 +1692,50 @@ function renderMessages() {
     }
     
     const isReceived = msg.type === 'received';
-    let avatarHtml = '';
-    let senderNameHtml = '';
-    
-    // For group chats and received messages, show sender info
     const isGroupChat = state.currentChatId?.startsWith('group_');
     
-    if (isReceived || isGroupChat) {
-      // Try to get sender info from conversations or user cache
-      let senderName = "Unknown";
-      
-      if (msg.senderId === currentUser.id) {
-        senderName = "You";
+    // Get sender info
+    let senderName = "Unknown";
+    let senderColor = getUserColor(msg.senderId); // Default to user color
+    let senderInitials = '??';
+    
+    if (msg.senderId === currentUser.id) {
+      // Current user
+      senderName = "You";
+      senderColor = 'var(--gradient-1)';
+      senderInitials = currentUser.name ? 
+        currentUser.name.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2) : '??';
+    } else {
+      // Other users
+      const sender = conversations.find(c => c.id === msg.senderId);
+      if (sender) {
+        senderName = sender.name;
+        // Use unique user color for sender in group chats
+        senderColor = getUserColor(msg.senderId);
+        senderInitials = sender.initials || '??';
       } else {
-        const sender = conversations.find(c => c.id === msg.senderId);
-        if (sender) {
-          senderName = sender.name;
-        } else {
-          // Try to fetch from userCache
-          const userData = userCache.get(msg.senderId);
-          if (userData) {
-            senderName = userData.name;
-          }
+        // Fallback
+        const userData = userCache.get(msg.senderId);
+        if (userData) {
+          senderName = userData.name;
+          senderColor = getUserColor(msg.senderId);
+          senderInitials = userData.name.split(" ").map(n => n[0]).join("").toUpperCase().substring(0, 2);
         }
       }
-      
-      // Show sender name in group chats
-      if (isGroupChat) {
-        senderNameHtml = `<div class="message-sender">${senderName}</div>`;
-      }
-      
-      // Show avatar for received messages in group chats
-      if (isReceived || isGroupChat) {
-        const sender = conversations.find(c => c.id === msg.senderId);
-        const initials = sender ? sender.initials : '??';
-        
-        avatarHtml = `
-          <div class="message-avatar avatar gradient-1">
-            <div class="avatar-initials" style="font-size: 14px;">${initials}</div>
-          </div>
-        `;
-      }
     }
+    
+    // Show sender name in group chats ONLY
+    const senderNameHtml = isGroupChat && isReceived ? 
+      `<div class="message-sender">${senderName}</div>` : '';
+    
+    // Avatar HTML with unique color
+    const avatarHtml = `
+      <div class="message-avatar avatar" style="background: ${senderColor}">
+        <div class="avatar-initials" style="font-size: 14px;">
+          ${msg.senderId === currentUser.id ? 'You' : senderInitials}
+        </div>
+      </div>
+    `;
 
     // Add timestamp with hover tooltip
     const fullDateTime = msg.rawDate ? msg.rawDate.toLocaleString('en-US', {
@@ -1618,7 +1765,6 @@ function renderMessages() {
             ${hasAttachments ? `
               <div class="message-attachments">
                 ${msg.attachments.map(attachment => {
-                  // Make sure attachment has required properties
                   const fileType = attachment.fileType || 'application/octet-stream';
                   const fileName = attachment.fileName || 'file';
                   const fileSize = attachment.fileSize || 0;
@@ -1678,6 +1824,7 @@ function renderMessages() {
     container.scrollTop = container.scrollHeight;
   }, 100);
 }
+
 
 // Helper functions for attachments
 function previewAttachment(url) {

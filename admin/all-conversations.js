@@ -7,13 +7,14 @@ import {
   getDoc,
   query,
   where,
-  orderBy
+  orderBy,
+  limit
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
 // ==================== CONSTANTS ====================
 const USERS_COLLECTION = "users";
 const CHATS_COLLECTION = "chats";
-const MESSAGES_SUBCOLLECTION = "messages";
 
 // ==================== STATE MANAGEMENT ====================
 let conversationsData = [];
@@ -27,129 +28,111 @@ let currentFilters = {
 
 let currentPage = 1;
 const itemsPerPage = 14;
+let currentUserData = null;
 
-// Debugging function to log conversation types
+// ==================== FIREBASE AUTH INTEGRATION ====================
 
-async function debugUserIds() {
-    console.log("=== DEBUG: Checking user IDs ===");
-    
-    // Check current user from localStorage
-    const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-    const authUser = JSON.parse(localStorage.getItem('authUser'));
-    
-    console.log("LocalStorage currentUser:", currentUser);
-    console.log("LocalStorage authUser:", authUser);
-    
-    // Check if the specific student users exist
-    const studentIds = ['224me1001', '224me1002'];
-    
-    for (const studentId of studentIds) {
-        try {
-            const usersQuery = query(
-                collection(db, USERS_COLLECTION),
-                where("id", "==", studentId)
-            );
-            const userSnap = await getDocs(usersQuery);
-            
-            if (!userSnap.empty) {
-                const userData = userSnap.docs[0].data();
-                console.log(`✓ User ${studentId} exists:`, userData);
+// Function to check if user is authenticated
+async function checkAuth() {
+    return new Promise((resolve, reject) => {
+        const auth = getAuth();
+        
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                try {
+                    // Get user data from Firestore
+                    const usersQuery = query(
+                        collection(db, USERS_COLLECTION),
+                        where("email", "==", user.email)
+                    );
+                    
+                    const userSnap = await getDocs(usersQuery);
+                    
+                    if (!userSnap.empty) {
+                        const userDoc = userSnap.docs[0];
+                        const userData = userDoc.data();
+                        
+                        currentUserData = {
+                            id: userData.id,
+                            schoolId: userData.schoolName || "SCH001",
+                            role: userData.role,
+                            name: userData.name,
+                            email: userData.email
+                        };
+                        
+                        // Store in localStorage for consistency
+                        localStorage.setItem('currentUser', JSON.stringify(currentUserData));
+                        localStorage.setItem('authUser', JSON.stringify({
+                            uid: user.uid,
+                            email: user.email,
+                            displayName: user.displayName
+                        }));
+                        
+                        resolve(currentUserData);
+                    } else {
+                        reject(new Error("User not found in database"));
+                    }
+                } catch (error) {
+                    console.error("Error fetching user data:", error);
+                    reject(error);
+                }
             } else {
-                console.log(`✗ User ${studentId} NOT FOUND in Firestore`);
+                // Clear any stored data
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('authUser');
+                currentUserData = null;
+                
+                // Redirect to login page
+                window.location.href = "../login.html";
+                reject(new Error("Not authenticated"));
             }
-        } catch (error) {
-            console.error(`Error checking user ${studentId}:`, error);
-        }
-    }
-}
-
-function debugConversationTypes(conversations) {
-    console.log("=== DEBUG: Conversation Types ===");
-    console.log(`Total conversations: ${conversations.length}`);
-    
-    const typeCounts = {};
-    conversations.forEach(conv => {
-        typeCounts[conv.type] = (typeCounts[conv.type] || 0) + 1;
+        });
     });
-    
-    console.log("Type distribution:", typeCounts);
-    
-    // Show details for each conversation
-    conversations.forEach((conv, index) => {
-        console.log(`\n${index + 1}. ${conv.participants}`);
-        console.log(`   Type: ${conv.type}`);
-        console.log(`   Chat Type: ${conv.chatType}`);
-        console.log(`   Is Group: ${conv.isGroup}`);
-        console.log(`   Participant Roles:`, conv.participantsInfo?.map(p => ({
-            id: p.id,
-            name: p.name,
-            role: p.role
-        })));
-    });
-    
-    console.log("=== END DEBUG ===");
 }
 
 // ==================== FIREBASE FUNCTIONS ====================
 
 // Fetch all conversations for the current user from Firestore
-async function fetchUserConversations(currentUserId, schoolId) {
+async function fetchUserConversations(currentUserId, schoolId, userRole) {
     try {
-        console.log("=== DEBUG START: fetchUserConversations ===");
-        console.log("Current user ID:", currentUserId);
-        console.log("School ID:", schoolId);
+        let chatsQuery;
         
-        // Query chats where current user is a participant
-        const chatsQuery = query(
-            collection(db, CHATS_COLLECTION),
-            where("participants", "array-contains", currentUserId),
-            where("schoolId", "==", schoolId),
-            where("isArchived", "==", false)
-        );
+        // If admin, fetch ALL school chats (not just user's chats)
+        if (userRole === 'admin') {
+            chatsQuery = query(
+                collection(db, CHATS_COLLECTION),
+                where("schoolId", "==", schoolId),
+                where("isArchived", "==", false)
+            );
+        } else {
+            // For teachers/students/parents, only fetch their own chats
+            chatsQuery = query(
+                collection(db, CHATS_COLLECTION),
+                where("participants", "array-contains", currentUserId),
+                where("schoolId", "==", schoolId),
+                where("isArchived", "==", false)
+            );
+        }
 
         const chatsSnapshot = await getDocs(chatsQuery);
-        console.log("Found", chatsSnapshot.size, "chats in Firestore");
-        
-        // Log all chat IDs found
-        chatsSnapshot.docs.forEach((doc, index) => {
-            const chatData = doc.data();
-            console.log(`${index + 1}. Chat ID: ${doc.id}`);
-            console.log(`   Chat Name: ${chatData.chatName}`);
-            console.log(`   Chat Type: ${chatData.chatType}`);
-            console.log(`   Participants: ${JSON.stringify(chatData.participants)}`);
-            console.log(`   Last Message: ${chatData.lastMessage}`);
-        });
-        
         const conversations = [];
 
         for (const chatDoc of chatsSnapshot.docs) {
             try {
                 const chatData = chatDoc.data();
-                console.log(`\n=== Processing chat: ${chatDoc.id} ===`);
-                console.log("Chat data:", chatData);
                 
-                // Get other participant(s) details
-                const otherParticipants = chatData.participants.filter(id => id !== currentUserId);
-                console.log("Other participants:", otherParticipants);
+                // Get ALL participants
+                const allParticipants = chatData.participants || [];
+                const participantsInfo = await getParticipantsInfo(allParticipants);
                 
-                const participantsInfo = await getParticipantsInfo(otherParticipants);
-                console.log("Participants info:", participantsInfo);
+                // Get current user info
+                const currentUserInfo = await getCurrentUserInfo(currentUserId);
                 
                 // Get flagged message count
                 const flaggedCount = await getFlaggedMessagesCount(chatDoc.id);
                 
-                // Get current user info properly
-                const currentUserInfo = await getCurrentUserInfo(currentUserId);
-                console.log("Current user info:", currentUserInfo);
-                
                 // Determine conversation type
-                const conversationType = determineConversationType(
-                    chatData, 
-                    participantsInfo, 
-                    currentUserId,
-                    currentUserInfo
-                );
-                console.log("Determined conversation type:", conversationType);
+                const conversationType = determineConversationType(chatData, participantsInfo);
                 
                 // Format conversation for display
                 const conversation = {
@@ -172,7 +155,6 @@ async function fetchUserConversations(currentUserId, schoolId) {
                                  new Date(chatData.lastMessageAt || 0).getTime()
                 };
 
-                console.log("Created conversation object:", conversation);
                 conversations.push(conversation);
             } catch (error) {
                 console.error(`Error processing chat ${chatDoc.id}:`, error);
@@ -182,17 +164,6 @@ async function fetchUserConversations(currentUserId, schoolId) {
         // Client-side sorting by last message timestamp
         conversations.sort((a, b) => b.rawTimestamp - a.rawTimestamp);
 
-        console.log("\n=== DEBUG END: fetchUserConversations ===");
-        console.log("Processed and sorted", conversations.length, "conversations");
-        
-        // Specifically look for student-student chat
-        const studentChats = conversations.filter(c => c.type === 'student-student');
-        console.log("Student-student chats found:", studentChats.length);
-        studentChats.forEach(chat => {
-            console.log("Student-student chat:", chat);
-        });
-        
-        debugConversationTypes(conversations);
         return conversations;
     } catch (error) {
         console.error("Error fetching conversations:", error);
@@ -200,16 +171,15 @@ async function fetchUserConversations(currentUserId, schoolId) {
         if (error.code === 'failed-precondition') {
             console.error("INDEX REQUIRED: Create composite index for:");
             console.error("- Collection: chats");
-            console.error("- Fields: participants (array-contains), schoolId (==), isArchived (==)");
+            console.error("- Fields: schoolId (==), isArchived (==)");
         }
         
         return [];
     }
 }
 
-// Update getCurrentUserInfo to be more robust
+// Get current user info
 async function getCurrentUserInfo(userId) {
-    console.log(`=== DEBUG: getCurrentUserInfo for ${userId} ===`);
     try {
         // Query users collection where id field equals userId
         const usersQuery = query(
@@ -218,12 +188,10 @@ async function getCurrentUserInfo(userId) {
         );
         
         const querySnapshot = await getDocs(usersQuery);
-        console.log("Query snapshot size:", querySnapshot.size);
         
         if (!querySnapshot.empty) {
             const userDoc = querySnapshot.docs[0];
             const userData = userDoc.data();
-            console.log("User data found:", userData);
             
             return {
                 id: userId,
@@ -232,16 +200,6 @@ async function getCurrentUserInfo(userId) {
                 schoolId: userData.schoolName || ""
             };
         }
-        
-        console.warn(`Current user ${userId} NOT FOUND in Firestore`);
-        console.log("Available users in Firestore (first 10):");
-        
-        // List some users to see what's available
-        const allUsersQuery = query(collection(db, USERS_COLLECTION), limit(10));
-        const allUsersSnap = await getDocs(allUsersQuery);
-        allUsersSnap.forEach(doc => {
-            console.log(`- ${doc.id}: ${JSON.stringify(doc.data())}`);
-        });
         
         return {
             id: userId,
@@ -260,30 +218,23 @@ async function getCurrentUserInfo(userId) {
     }
 }
 
-// Update getParticipantsInfo to debug specific user IDs
+// Get participants info
 async function getParticipantsInfo(userIds) {
-    console.log(`=== DEBUG: getParticipantsInfo for ${userIds.length} users ===`);
-    console.log("User IDs:", userIds);
-    
     if (userIds.length === 0) return [];
     
     try {
-        // IMPORTANT: Query users where 'id' field equals the userId
+        // Query users where 'id' field equals the userId
         const usersQuery = query(
             collection(db, USERS_COLLECTION),
             where("id", "in", userIds.slice(0, 10))
         );
         
-        console.log("Executing query for user IDs:", userIds.slice(0, 10));
         const querySnapshot = await getDocs(usersQuery);
-        console.log("Query returned", querySnapshot.size, "documents");
-        
         const usersMap = new Map();
         
         // Create a map of id -> user data
         querySnapshot.forEach(doc => {
             const userData = doc.data();
-            console.log(`Found user: ${userData.id} = ${JSON.stringify(userData)}`);
             usersMap.set(userData.id, userData);
         });
         
@@ -292,8 +243,6 @@ async function getParticipantsInfo(userIds) {
         for (const userId of userIds) {
             const userData = usersMap.get(userId);
             if (userData) {
-                console.log(`✓ User ${userId} - Name: "${userData.name}", Role: "${userData.role}"`);
-                
                 participants.push({
                     id: userId,
                     name: userData.name || `User ${userId}`,
@@ -302,14 +251,11 @@ async function getParticipantsInfo(userIds) {
                     className: userData.className || []
                 });
             } else {
-                console.log(`✗ User ${userId} NOT FOUND in Firestore`);
-                
                 // Try to find user by document ID as fallback
                 try {
                     const userDoc = await getDoc(doc(db, USERS_COLLECTION, userId));
                     if (userDoc.exists()) {
                         const userData = userDoc.data();
-                        console.log(`✓ Found user by document ID ${userId}:`, userData);
                         participants.push({
                             id: userId,
                             name: userData.name || `User ${userId}`,
@@ -327,7 +273,6 @@ async function getParticipantsInfo(userIds) {
                         });
                     }
                 } catch (fallbackError) {
-                    console.error(`Fallback error for ${userId}:`, fallbackError);
                     participants.push({
                         id: userId,
                         name: `User ${userId}`,
@@ -339,23 +284,13 @@ async function getParticipantsInfo(userIds) {
             }
         }
         
-        console.log(`=== DEBUG END: getParticipantsInfo ===`);
-        console.log("Final participants:", participants.map(p => ({
-            id: p.id,
-            name: p.name,
-            role: p.role
-        })));
         return participants;
         
     } catch (error) {
-        console.error("Error fetching users batch:", error);
-        console.error("Error details:", error.message, error.code);
-        
         // Fallback to individual queries
         return getParticipantsInfoFallback(userIds);
     }
 }
-
 
 // Fallback method for user lists
 async function getParticipantsInfoFallback(userIds) {
@@ -363,7 +298,7 @@ async function getParticipantsInfoFallback(userIds) {
     
     for (const userId of userIds) {
         try {
-            // Query by the 'id' field, not document ID
+            // Query by the 'id' field
             const usersQuery = query(
                 collection(db, USERS_COLLECTION),
                 where("id", "==", userId)
@@ -392,7 +327,6 @@ async function getParticipantsInfoFallback(userIds) {
                 });
             }
         } catch (error) {
-            console.error(`Error fetching user ${userId}:`, error);
             participants.push({
                 id: userId,
                 name: `User ${userId}`,
@@ -409,9 +343,8 @@ async function getParticipantsInfoFallback(userIds) {
 // Get flagged messages count for a chat
 async function getFlaggedMessagesCount(chatId) {
     try {
-        // Since we don't have a 'isFlagged' field, we'll use a placeholder
-        // You can implement actual flagging logic based on your requirements
-        return Math.floor(Math.random() * 3); // Random 0-2 for demo
+        // Placeholder - implement actual flagging logic as needed
+        return Math.floor(Math.random() * 3);
     } catch (error) {
         console.error(`Error counting flagged messages for chat ${chatId}:`, error);
         return 0;
@@ -419,23 +352,37 @@ async function getFlaggedMessagesCount(chatId) {
 }
 
 // Determine conversation type based on participants
-function determineConversationType(chatData, participantsInfo, currentUserId, currentUserInfo) {
-    console.log(`=== DEBUG: determineConversationType ===`);
-    console.log("Chat type:", chatData.chatType);
-    console.log("Current user ID:", currentUserId);
-    console.log("Current user info:", currentUserInfo);
-    console.log("Participants info:", participantsInfo);
-    
-    // Use currentUserInfo from Firestore
-    const currentUserRole = currentUserInfo.role?.toLowerCase() || "unknown";
-    
-    console.log(`Current user role: ${currentUserRole}`);
-    console.log(`Chat type: ${chatData.chatType}, Name: ${chatData.chatName || 'Direct Chat'}`);
-    
-    // 1. GROUP CHATS
-    if (chatData.chatType === "group") {
+function determineConversationType(chatData, participantsInfo) {
+    // ========== 1. GROUP CHATS (3+ participants OR chatType = "group") ==========
+    if (chatData.chatType === "group" || participantsInfo.length > 2) {
         const name = chatData.chatName?.toLowerCase() || "";
-        if (name.includes("class") || name.includes("channel")) {
+        
+        // Get all participant roles
+        const participantRoles = participantsInfo.map(p => p.role?.toLowerCase() || "unknown");
+        
+        // Check if all participants are teachers = Class Channel
+        const allTeachers = participantRoles.every(role => role === "teacher");
+        
+        // Check if all participants are parents = Family Channel
+        const allParents = participantRoles.every(role => role === "parent");
+        
+        // Check if all participants are students = Student Group
+        const allStudents = participantRoles.every(role => role === "student");
+        
+        // Check if mix of parents/students = Family Channel
+        const hasParents = participantRoles.some(role => role === "parent");
+        const hasStudents = participantRoles.some(role => role === "student");
+        const hasTeachers = participantRoles.some(role => role === "teacher");
+        
+        if (allTeachers) {
+            return "class-channel";
+        } else if (allParents) {
+            return "family-channel";
+        } else if (allStudents) {
+            return "group-chat";
+        } else if (hasParents && hasStudents && !hasTeachers) {
+            return "family-channel";
+        } else if (name.includes("class") || name.includes("channel")) {
             return "class-channel";
         } else if (name.includes("family") || name.includes("parent")) {
             return "family-channel";
@@ -443,60 +390,60 @@ function determineConversationType(chatData, participantsInfo, currentUserId, cu
         return "group-chat";
     }
     
-    // 2. DIRECT CHATS (one-on-one)
-    if (participantsInfo.length === 1) {
-        const participant = participantsInfo[0];
-        const participantRole = participant.role?.toLowerCase() || "unknown";
+    // ========== 2. DIRECT CHATS (1-2 participants) ==========
+    if (participantsInfo.length === 1 || participantsInfo.length === 2) {
+        // For direct chats, we analyze ALL participants
+        const participantRoles = participantsInfo.map(p => p.role?.toLowerCase() || "unknown");
         
-        console.log(`Participant: ${participant.name}, Role: ${participantRole}`);
-        console.log(`Current user role: ${currentUserRole}, Participant role: ${participantRole}`);
+        // Sort roles alphabetically for consistent matching
+        const sortedRoles = [...participantRoles].sort();
+        const roleCombination = sortedRoles.join('-');
         
-        // STUDENT-STUDENT: Both current user and participant are students
-        if (currentUserRole === "student" && participantRole === "student") {
-            console.log("✓ Detected as STUDENT-STUDENT chat");
-            return "student-student";
-        }
+        // Define role-based conversation types
+        const roleMappings = {
+            // STUDENT-STUDENT (2 students)
+            'student-student': 'student-student',
+            
+            // TEACHER-TEACHER (2 teachers)  
+            'teacher-teacher': 'teacher-teacher',
+            
+            // TEACHER-STUDENT (1 teacher, 1 student)
+            'student-teacher': 'teacher-student',
+            
+            // TEACHER-FAMILY/PARENT (1 teacher, 1 parent)
+            'parent-teacher': 'teacher-family',
+            
+            // PARENT-STUDENT (1 parent, 1 student)
+            'parent-student': 'parent-student', 
+            
+            // ADMIN conversations
+            'admin-admin': 'direct-chat',
+            'admin-parent': 'direct-chat',
+            'admin-student': 'direct-chat',
+            'admin-teacher': 'direct-chat',
+            
+            // UNKNOWN participants
+            'unknown-student': 'direct-chat',
+            'unknown-teacher': 'direct-chat',
+            'unknown-parent': 'direct-chat',
+            'unknown-unknown': 'direct-chat',
+            
+            // Single participant (self-chat?)
+            'student': 'direct-chat',
+            'teacher': 'direct-chat',
+            'parent': 'direct-chat',
+            'admin': 'direct-chat',
+            'unknown': 'direct-chat',
+            
+            // Default fallback
+            'default': 'direct-chat'
+        };
         
-        // TEACHER-STUDENT: One is teacher, other is student
-        if ((currentUserRole === "teacher" && participantRole === "student") ||
-            (currentUserRole === "student" && participantRole === "teacher")) {
-            console.log("✓ Detected as TEACHER-STUDENT chat");
-            return "teacher-student";
-        }
-        
-        // TEACHER-FAMILY: Teacher talking to parent/family
-        if (currentUserRole === "teacher" && 
-            (participantRole === "parent" || participantRole === "family")) {
-            console.log("✓ Detected as TEACHER-FAMILY chat");
-            return "teacher-family";
-        }
-        
-        // TEACHER-TEACHER: Both are teachers
-        if (currentUserRole === "teacher" && participantRole === "teacher") {
-            console.log("✓ Detected as TEACHER-TEACHER chat");
-            return "teacher-teacher";
-        }
-        
-        console.log(`✗ Could not determine specific type, defaulting to direct-chat`);
-        return "direct-chat";
+        return roleMappings[roleCombination] || roleMappings['default'];
     }
     
-    // 3. MULTI-PARTICIPANT DIRECT CHATS (not marked as group)
-    if (participantsInfo.length > 1) {
-        // Check if all participants are students
-        const allStudents = participantsInfo.every(p => 
-            p.role?.toLowerCase() === "student"
-        );
-        
-        if (allStudents) {
-            console.log("✓ Detected as MULTI-PARTICIPANT STUDENT-STUDENT chat");
-            return "student-student";
-        }
-        return "group-chat";
-    }
-    
-    console.log("✗ Defaulting to direct-chat");
-    return "direct-chat";
+    // ========== 3. FALLBACK ==========
+    return "group-chat";
 }
 
 // Format participants for display
@@ -560,57 +507,17 @@ async function initTable() {
     try {
         // Show loading state
         showLoading(true);
-
-        // Debug user IDs first
-        await debugUserIds();
         
-        // Get current user info - IMPORTANT: Use the 'id' field from Firestore
-        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-        const authUser = JSON.parse(localStorage.getItem('authUser'));
+        // Check authentication first
+        await checkAuth();
         
-        let userId, schoolId, userRole;
-        
-        if (currentUser && currentUser.id) {
-            // Use the id from localStorage
-            userId = currentUser.id;
-            schoolId = currentUser.schoolId || "SCH001";
-            userRole = currentUser.role;
-        } else if (authUser && authUser.uid) {
-            // For testing, try to get user data from users collection
-            // We need to find the user by email or uid
-            try {
-                const usersQuery = query(
-                    collection(db, USERS_COLLECTION),
-                    where("email", "==", authUser.email)
-                );
-                const userSnap = await getDocs(usersQuery);
-                
-                if (!userSnap.empty) {
-                    const userData = userSnap.docs[0].data();
-                    userId = userData.id; // This is the important 'id' field
-                    schoolId = userData.schoolName || "SCH001";
-                    userRole = userData.role || "teacher";
-                } else {
-                    // Default for testing
-                    userId = "T3001";
-                    schoolId = "SCH001";
-                    userRole = "teacher";
-                }
-            } catch (error) {
-                console.error("Error fetching user from Firestore:", error);
-                // Default for testing
-                userId = "T3001";
-                schoolId = "SCH001";
-                userRole = "teacher";
-            }
-        } else {
-            // Default for testing
-            userId = "T3001";
-            schoolId = "SCH001";
-            userRole = "teacher";
+        if (!currentUserData) {
+            showError("User information not found. Please log in again.");
+            showLoading(false);
+            return;
         }
         
-        console.log("Initializing table with user:", { userId, schoolId, userRole });
+        const { id: userId, schoolId: schoolId, role: userRole } = currentUserData;
         
         if (!userId || !schoolId) {
             showError("User information not found. Please log in again.");
@@ -618,19 +525,9 @@ async function initTable() {
             return;
         }
         
-        // Store user role in localStorage for later use
-        if (!currentUser) {
-            localStorage.setItem('currentUser', JSON.stringify({
-                id: userId,
-                schoolId: schoolId,
-                role: userRole
-            }));
-        }
-        
         // Fetch conversations from Firestore
-        conversationsData = await fetchUserConversations(userId, schoolId);
-        console.log("Loaded", conversationsData.length, "conversations");
-
+        conversationsData = await fetchUserConversations(userId, schoolId, userRole);
+        
         // Render table
         renderTable();
         updateStats();
@@ -639,6 +536,12 @@ async function initTable() {
         showLoading(false);
     } catch (error) {
         console.error("Error initializing table:", error);
+        
+        if (error.message === "Not authenticated") {
+            // Already redirected by checkAuth()
+            return;
+        }
+        
         showError("Failed to load conversations. Please try again.");
         showLoading(false);
     }
@@ -819,7 +722,6 @@ function createParticipantsHtml(conversation) {
 
 // View conversation (redirect to chat page)
 function viewConversation(chatId) {
-    console.log("Viewing conversation:", chatId);
     // Redirect to chat page with the conversation ID
     window.location.href = `../chat.html?chatId=${chatId}`;
 }
@@ -908,7 +810,7 @@ function filterConversations() {
             } 
             else if (filterType === 'direct-chat') {
                 // Show all direct chats (one-on-one)
-                const directTypes = ['teacher-student', 'teacher-family', 'teacher-teacher', 'student-student', 'direct-chat'];
+                const directTypes = ['teacher-student', 'teacher-family', 'teacher-teacher', 'student-student', 'direct-chat', 'parent-student'];
                 if (!directTypes.includes(conversation.type)) {
                     return false;
                 }
@@ -1137,7 +1039,11 @@ function getTypeLabel(type) {
         'group-chat': 'Group Chat', 
         'student-student': 'Student-Student',
         'direct-chat': 'Direct Chat',
-        'admin-conversation': 'Admin Conversation'
+        'parent-student': 'Parent-Student',
+        'admin-conversation': 'Admin Conversation',
+        'admin-student': 'Admin-Student',
+        'admin-teacher': 'Admin-Teacher',
+        'admin-parent': 'Admin-Parent'
     };
     return labels[type] || type;
 }
@@ -1429,13 +1335,9 @@ window.viewConversation = viewConversation;
 // ==================== MAIN INITIALIZATION ====================
 
 document.addEventListener('DOMContentLoaded', function () {
-    console.log("DOM loaded, initializing conversations table...");
-    
     // Initialize table with real data from Firestore
     initTable();
     
     // Setup event listeners
     setupEventListeners();
-    
-    console.log("Conversations table initialized");
 });
